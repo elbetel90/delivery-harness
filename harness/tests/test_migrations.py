@@ -1,0 +1,60 @@
+import sqlite3
+import unittest
+
+from harness.migrate import apply, connect
+
+
+class MigrationTest(unittest.TestCase):
+    def test_second_run_on_empty_database_is_a_noop(self):
+        connection = connect()
+        first = apply(connection)
+        self.assertEqual(first, ["001_schema.sql"])
+        columns = [row["name"] for row in connection.execute("PRAGMA table_info(runs)")]
+        self.assertIn("expires_at", columns)
+        connection.execute("INSERT INTO orders (order_id) VALUES ('kept')")
+        connection.execute(
+            "INSERT INTO stage_runs (product_id, stage) VALUES ('p', 'analyse')"
+        )
+        second = apply(connection)
+        self.assertEqual(second, [])
+        self.assertEqual(
+            connection.execute("SELECT order_id FROM orders").fetchone()["order_id"],
+            "kept",
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            connection.execute("UPDATE stage_runs SET stage = 'plan'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            connection.execute("DELETE FROM stage_runs")
+
+    def test_duplicate_order_id_is_rejected(self):
+        connection = connect()
+        apply(connection)
+        connection.execute("INSERT INTO orders (order_id) VALUES ('order-1')")
+        with self.assertRaises(sqlite3.IntegrityError):
+            connection.execute("INSERT INTO orders (order_id) VALUES ('order-1')")
+
+    def test_duplicate_delivery_is_rejected(self):
+        connection = connect()
+        apply(connection)
+        connection.execute(
+            "INSERT INTO deliveries (product_id, request_id) VALUES ('product-1', 'req-1')"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            connection.execute(
+                "INSERT INTO deliveries (product_id, request_id) VALUES ('product-1', 'req-1')"
+            )
+
+    def test_duplicate_money_key_is_rejected(self):
+        connection = connect()
+        apply(connection)
+        connection.execute(
+            "INSERT INTO money_effects (idempotency_key) VALUES ('ticket:line:refund')"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            connection.execute(
+                "INSERT INTO money_effects (idempotency_key) VALUES ('ticket:line:refund')"
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
