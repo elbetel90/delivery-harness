@@ -1,0 +1,20 @@
+# local secrets and keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# accidental in-tree product checkouts
+/products/
+
+# local tooling
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+
+# planning docs stay local
+/plans/
+/project-breakdown.md
+/tasks-breakdown.md
