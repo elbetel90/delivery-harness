@@ -1,0 +1,172 @@
+"""Start a release on loopback and remember its pid and port.
+
+Two versions may run at once. Shutdown stops the processes this supervisor
+started. A printed bind other than 127.0.0.1 is refused.
+"""
+
+import os
+import select
+import socket
+import subprocess
+import threading
+import time
+
+BIND = "127.0.0.1"
+NOT_CONFIGURED = "container runtime is not configured"
+_READ_SECONDS = 5
+_ACCEPT_SECONDS = 2
+
+
+class Supervisor:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._children = {}
+        self._tokens = {}
+
+    def start(
+        self,
+        connection,
+        product_id,
+        version,
+        command,
+        app_token=None,
+        image_digest=None,
+        extra_env=None,
+    ):
+        """Launch command, wait until its loopback port accepts, store pid and port."""
+        if command is None:
+            if isinstance(image_digest, str) and image_digest.strip() != "":
+                raise ValueError(NOT_CONFIGURED)
+            raise ValueError("missing command")
+        if isinstance(command, str) or not command:
+            raise ValueError("missing command")
+        key = (product_id, version)
+        with self._lock:
+            current = self._children.get(key)
+            if current is not None and current.poll() is None:
+                raise ValueError("release is already running")
+        env = _child_env(app_token, extra_env)
+        child = subprocess.Popen(
+            list(command),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=env,
+        )
+        try:
+            bind, port = _read_bind(child)
+            _close_pipes(child)
+            if bind != BIND:
+                raise ValueError("bind must be 127.0.0.1")
+            _wait_accept(port)
+        except Exception:
+            _kill(child)
+            raise
+        connection.execute(
+            "UPDATE releases SET pid = ?, port = ? WHERE product_id = ? AND version = ?",
+            (child.pid, port, product_id, version),
+        )
+        if connection.isolation_level is not None:
+            connection.commit()
+        with self._lock:
+            self._children[key] = child
+            self._tokens[key] = app_token
+        return {"pid": child.pid, "port": port, "bind": bind}
+
+    def token_of(self, product_id, version):
+        with self._lock:
+            return self._tokens.get((product_id, version))
+
+    def running(self, product_id, version):
+        with self._lock:
+            child = self._children.get((product_id, version))
+        return child is not None and child.poll() is None
+
+    def stop(self, product_id, version):
+        """Stop one process. The pointer is left alone."""
+        with self._lock:
+            child = self._children.pop((product_id, version), None)
+            self._tokens.pop((product_id, version), None)
+        if child is not None:
+            _kill(child)
+
+    def shutdown(self):
+        with self._lock:
+            keys = list(self._children)
+        for product_id, version in keys:
+            self.stop(product_id, version)
+
+
+def _child_env(app_token, extra_env):
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    env.pop("FACTORY_TOKEN", None)
+    if extra_env:
+        for key, value in extra_env.items():
+            if key == "FACTORY_TOKEN":
+                continue
+            env[str(key)] = str(value)
+    if isinstance(app_token, str) and app_token.strip() != "":
+        env["APP_TOKEN"] = app_token
+    else:
+        env.pop("APP_TOKEN", None)
+    return env
+
+
+def _read_bind(child):
+    bind = None
+    port = None
+    pending = b""
+    deadline = time.time() + _READ_SECONDS
+    while time.time() < deadline and (bind is None or port is None):
+        if child.poll() is not None:
+            break
+        remaining = deadline - time.time()
+        if remaining <= 0:
+            break
+        ready, _, _ = select.select([child.stdout], [], [], remaining)
+        if not ready:
+            continue
+        chunk = os.read(child.stdout.fileno(), 4096)
+        if not chunk:
+            break
+        pending += chunk
+        while b"\n" in pending and (bind is None or port is None):
+            line, pending = pending.split(b"\n", 1)
+            text = line.decode("utf-8", "replace").strip()
+            if text.startswith("BIND="):
+                bind = text.split("=", 1)[1].strip()
+            elif text.startswith("PORT="):
+                port = int(text.split("=", 1)[1].strip())
+    if bind is None or port is None:
+        raise ValueError("release did not print its port")
+    return bind, port
+
+
+def _wait_accept(port):
+    deadline = time.time() + _ACCEPT_SECONDS
+    while time.time() < deadline:
+        try:
+            sock = socket.create_connection((BIND, port), 0.2)
+        except OSError:
+            time.sleep(0.05)
+            continue
+        sock.close()
+        return
+    raise ValueError("port did not accept a connection")
+
+
+def _kill(child):
+    if child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait(timeout=2)
+    _close_pipes(child)
+
+
+def _close_pipes(child):
+    for pipe in (child.stdout, child.stderr):
+        if pipe is not None and not pipe.closed:
+            pipe.close()

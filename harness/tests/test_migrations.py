@@ -21,17 +21,21 @@ class MigrationTest(unittest.TestCase):
                 "008_stage_evidence.sql",
                 "009_delivery_model_cost.sql",
                 "010_gate_results.sql",
+                "011_release_process.sql",
             ],
         )
         delivery_columns = [
             row["name"] for row in connection.execute("PRAGMA table_info(deliveries)")
         ]
         self.assertIn("model_cost", delivery_columns)
+        self.assertIn("flight", delivery_columns)
         release_columns = [
             row["name"] for row in connection.execute("PRAGMA table_info(releases)")
         ]
         self.assertIn("checks_approved_by", release_columns)
         self.assertIn("checks_read", release_columns)
+        self.assertIn("pid", release_columns)
+        self.assertIn("port", release_columns)
         gate_columns = [
             row["name"] for row in connection.execute("PRAGMA table_info(gate_results)")
         ]
