@@ -17,8 +17,11 @@ class MigrationTest(unittest.TestCase):
                 "004_mold_answers.sql",
                 "005_question_log.sql",
                 "006_approval_key.sql",
+                "007_view_document.sql",
             ],
         )
+        run_columns = [row["name"] for row in connection.execute("PRAGMA table_info(runs)")]
+        self.assertIn("view_document", run_columns)
         question_columns = [row["name"] for row in connection.execute("PRAGMA table_info(questions)")]
         self.assertIn("asked_at", question_columns)
         self.assertIn("sequence", question_columns)
