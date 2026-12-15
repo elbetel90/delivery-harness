@@ -20,12 +20,23 @@ class MigrationTest(unittest.TestCase):
                 "007_view_document.sql",
                 "008_stage_evidence.sql",
                 "009_delivery_model_cost.sql",
+                "010_gate_results.sql",
             ],
         )
         delivery_columns = [
             row["name"] for row in connection.execute("PRAGMA table_info(deliveries)")
         ]
         self.assertIn("model_cost", delivery_columns)
+        release_columns = [
+            row["name"] for row in connection.execute("PRAGMA table_info(releases)")
+        ]
+        self.assertIn("checks_approved_by", release_columns)
+        self.assertIn("checks_read", release_columns)
+        gate_columns = [
+            row["name"] for row in connection.execute("PRAGMA table_info(gate_results)")
+        ]
+        self.assertIn("failing_ids", gate_columns)
+        self.assertIn("elapsed_ms", gate_columns)
         run_columns = [row["name"] for row in connection.execute("PRAGMA table_info(runs)")]
         self.assertIn("view_document", run_columns)
         question_columns = [row["name"] for row in connection.execute("PRAGMA table_info(questions)")]
