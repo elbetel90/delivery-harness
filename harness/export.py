@@ -11,6 +11,7 @@ from pathlib import Path
 
 from harness.config import load_config
 from harness.migrate import apply, connect
+from harness.stages.costs import cost_by_release, cost_by_stage, cost_for_request
 
 NOT_FOUND = "run not found"
 
@@ -84,6 +85,7 @@ def _document(connection, run_id):
         "deliveries": _deliveries(connection, product_ids),
         "ledger": _ledger(connection, product_ids),
         "mold_versions": _molds(connection, product_ids),
+        "costs": _costs(connection, product_ids),
     }
     return _clean(document, secrets)
 
@@ -216,6 +218,36 @@ def _molds(connection, product_ids):
             }
         )
     return molds
+
+
+def _costs(connection, product_ids):
+    by_stage = {}
+    by_release = {}
+    for product_id in product_ids:
+        by_stage[product_id] = cost_by_stage(connection, product_id)
+        releases = {}
+        rows = connection.execute(
+            "SELECT commit_sha FROM releases WHERE product_id = ?",
+            (product_id,),
+        ).fetchall()
+        for row in rows:
+            if row["commit_sha"]:
+                releases[row["commit_sha"]] = cost_by_release(
+                    connection, product_id, row["commit_sha"]
+                )
+        by_release[product_id] = releases
+    by_request = {}
+    for row in _in_clause(
+        connection,
+        "SELECT request_id FROM deliveries WHERE product_id IN (%s) ORDER BY request_id",
+        product_ids,
+    ):
+        by_request[row["request_id"]] = cost_for_request(connection, row["request_id"])
+    return {
+        "by_stage": by_stage,
+        "by_release": by_release,
+        "by_request": by_request,
+    }
 
 
 def _in_clause(connection, sql, ids):
