@@ -56,7 +56,9 @@ Each product is its own repository. A stage or a deploy checks that repository o
 
 ## Holdouts
 
-Holdouts are the checks an examiner writes from the client's rules. The examiner is not the builder. The checks live in a separate store, outside this tree, and the builder process does not receive that store's credentials. A version is released only after those checks pass. Builders receive the verdict, not the checks.
+Holdouts are the checks an examiner writes from the client's rules. The examiner is not the builder. The checks live in a separate store, outside this tree, and the builder process does not receive that store's credentials. A version is released only after those checks pass and a person has approved them, or the operator has set `CHECKS_APPROVED=1` in the harness environment. That flag is not read from the product repo. Builders receive the verdict, not the checks.
+
+A reviewer checks two things. The builder job spec has no holdout remote. A clone of the product repo has no holdout files. The holdout credential is a different key from the product GitHub App key. The gate process is the only process that receives the holdout read location.
 
 ## Third-party
 
