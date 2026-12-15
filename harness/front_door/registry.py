@@ -3,6 +3,10 @@
 Argument schemas name the fields from the factory contract and do not add types.
 """
 
+import json
+
+from harness.front_door.describe import describe
+
 _NOT_IMPLEMENTED = "not implemented"
 
 
@@ -60,9 +64,15 @@ class Registry(object):
             return None
         if arguments is None:
             arguments = {}
-        text = handler(arguments)
+        value = handler(arguments)
+        if isinstance(value, dict):
+            encoded = json.dumps(value, sort_keys=True, separators=(",", ":"))
+            return {
+                "content": [{"type": "text", "text": encoded}],
+                "isError": False,
+            }
         return {
-            "content": [{"type": "text", "text": text}],
+            "content": [{"type": "text", "text": value}],
             "isError": True,
         }
 
@@ -75,7 +85,7 @@ def build_registry():
                 "name": "describe",
                 "description": "Report this factory's contract identity.",
                 "inputSchema": _object({}),
-                "handler": _not_implemented,
+                "handler": describe,
             },
             {
                 "name": "submit_order",

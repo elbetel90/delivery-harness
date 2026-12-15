@@ -142,7 +142,14 @@ class McpFrontDoorTest(unittest.TestCase):
             )
             if status == 200:
                 self.assertEqual(call_status, 200, body)
-                self.assertEqual(body["result"]["content"][0]["text"], "not implemented")
+                text = body["result"]["content"][0]["text"]
+                if name == "describe":
+                    identity = json.loads(text)
+                    self.assertEqual(identity["contract_version"], "1")
+                    self.assertIsInstance(identity["contract_version"], str)
+                    self.assertFalse(body["result"]["isError"])
+                else:
+                    self.assertEqual(text, "not implemented")
             else:
                 self.assertEqual(call_status, 401, body)
                 self.assertNotIn("not implemented", json.dumps(body))
