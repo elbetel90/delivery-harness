@@ -8,7 +8,7 @@ class MigrationTest(unittest.TestCase):
     def test_second_run_on_empty_database_is_a_noop(self):
         connection = connect()
         first = apply(connection)
-        self.assertEqual(first, ["001_schema.sql", "002_jobs.sql"])
+        self.assertEqual(first, ["001_schema.sql", "002_jobs.sql", "003_run_deadline.sql"])
         columns = [row["name"] for row in connection.execute("PRAGMA table_info(runs)")]
         self.assertIn("expires_at", columns)
         connection.execute("INSERT INTO orders (order_id) VALUES ('kept')")

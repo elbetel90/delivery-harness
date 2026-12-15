@@ -6,6 +6,7 @@ downstream again. The payload is stored and is not written to the log.
 
 import json
 import os
+import threading
 
 from harness.config import load_config
 from harness.log import emit
@@ -13,6 +14,10 @@ from harness.migrate import apply, connect
 
 _STATUSES = ("handled", "deferred", "rejected")
 _REQUIRED = ("product_id", "request_id", "kind", "virtual_now")
+_HALDEN = "Halden Trail"
+_DEFAULT_SECONDS = 60
+_HALDEN_SECONDS = 120
+_MISSED = "deadline missed"
 
 
 def deliver(arguments, connection=None, downstream=None):
@@ -92,16 +97,28 @@ def _reserve(connection, arguments, downstream):
                     _payload_text(arguments["payload"]),
                 ),
             )
-        result = downstream(arguments)
-        body = _checked_body(request_id, result)
+        result = _one_attempt(arguments, downstream, budget_seconds(connection, product_id))
+        if result is None:
+            body = {
+                "request_id": request_id,
+                "status": "rejected",
+                "served_by_version": None,
+                "summary": _MISSED,
+            }
+            error = _MISSED
+        else:
+            body = _checked_body(request_id, result)
+            error = None
         connection.execute(
             "UPDATE deliveries SET status = ?, summary = ?, served_by_version = ?, "
-            "first_result = ? WHERE product_id = ? AND request_id = ?",
+            "first_result = ?, error = ? "
+            "WHERE product_id = ? AND request_id = ? AND status IS NULL",
             (
                 body["status"],
                 body["summary"],
                 body["served_by_version"],
                 json.dumps(body, sort_keys=True, separators=(",", ":")),
+                error,
                 product_id,
                 request_id,
             ),
@@ -118,6 +135,46 @@ def _reserve(connection, arguments, downstream):
         version=body["served_by_version"],
     )
     return body
+
+
+def budget_seconds(connection, product_id):
+    """Deadline for this product's run. Halden Trail is 120; anything else is 60."""
+    row = connection.execute(
+        "SELECT runs.deadline_seconds, runs.scenario_identity, orders.client_name "
+        "FROM orders LEFT JOIN runs ON runs.run_id = orders.run_id "
+        "WHERE orders.product_id = ? "
+        "ORDER BY orders.accepted_at DESC LIMIT 1",
+        (product_id,),
+    ).fetchone()
+    if row is None:
+        return _DEFAULT_SECONDS
+    if row["deadline_seconds"]:
+        return float(row["deadline_seconds"])
+    if row["scenario_identity"] == _HALDEN or row["client_name"] == _HALDEN:
+        return _HALDEN_SECONDS
+    return _DEFAULT_SECONDS
+
+
+def _one_attempt(arguments, downstream, seconds):
+    """Call downstream once. A late return is abandoned and not retried."""
+    box = {}
+
+    def run():
+        try:
+            box["result"] = downstream(arguments)
+        except Exception as error:
+            box["error"] = error
+        box["done"] = True
+
+    thread = threading.Thread(target=run)
+    thread.daemon = True
+    thread.start()
+    thread.join(seconds)
+    if not box.get("done"):
+        return None
+    if "error" in box:
+        raise box["error"]
+    return box.get("result")
 
 
 def _lookup(connection, product_id, request_id):

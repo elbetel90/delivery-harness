@@ -153,8 +153,8 @@ def _store_run(connection, arguments, world):
     connection.execute(
         "INSERT OR IGNORE INTO runs ("
         "run_id, factory_token, app_token, expires_at, mcp_url, virtual_now, "
-        "model_gateway_address, model_gateway_key"
-        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "model_gateway_address, model_gateway_key, deadline_seconds"
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             arguments["run_id"],
             world["factory_token"],
@@ -164,6 +164,7 @@ def _store_run(connection, arguments, world):
             arguments["virtual_now"],
             address,
             key,
+            "120" if arguments["client_name"] == "Halden Trail" else None,
         ),
     )
 
