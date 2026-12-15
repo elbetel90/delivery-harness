@@ -6,6 +6,7 @@ Argument schemas name the fields from the factory contract and do not add types.
 import json
 
 from harness.front_door.describe import describe
+from harness.front_door.submit_order import submit_order_tool
 
 _NOT_IMPLEMENTED = "not implemented"
 
@@ -91,7 +92,7 @@ def build_registry():
                 "name": "submit_order",
                 "description": "Accept an order and return without building it.",
                 "inputSchema": _SUBMIT_ORDER,
-                "handler": _not_implemented,
+                "handler": submit_order_tool,
             },
             {
                 "name": "order_status",

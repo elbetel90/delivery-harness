@@ -15,8 +15,8 @@ def _now():
     return "%s.%06dZ" % (whole, fraction)
 
 
-def enqueue(connection, order_id, job_type, available_at=None):
-    """Insert one job and commit. The caller does not wait for a worker."""
+def enqueue(connection, order_id, job_type, available_at=None, commit=True):
+    """Insert one job. The caller does not wait for a worker."""
     if job_type not in JOB_TYPES:
         raise ValueError("job type must be discover, build, deploy, or change")
     if available_at is None:
@@ -25,7 +25,8 @@ def enqueue(connection, order_id, job_type, available_at=None):
         "INSERT INTO jobs (order_id, job_type, available_at) VALUES (?, ?, ?)",
         (order_id, job_type, available_at),
     )
-    connection.commit()
+    if commit:
+        connection.commit()
     return cursor.lastrowid
 
 
