@@ -5,12 +5,15 @@ downstream again. The payload is stored and is not written to the log.
 """
 
 import json
+import logging
 import os
 import threading
 
 from harness.config import load_config
 from harness.log import emit
 from harness.migrate import apply, connect
+
+logger = logging.getLogger("harness.front_door")
 
 _STATUSES = ("handled", "deferred", "rejected")
 _REQUIRED = ("product_id", "request_id", "kind", "virtual_now")
@@ -36,11 +39,17 @@ def deliver(arguments, connection=None, downstream=None):
 
 
 def deliver_tool(arguments):
-    """Tool adapter. A refused delivery is an error string and writes no row."""
+    """Tool adapter. A refused delivery is status rejected and writes no row."""
     try:
         return deliver(arguments)
     except ValueError as error:
-        return str(error)
+        logger.error("deliver refused: %s", error)
+        body = {"status": "rejected", "summary": str(error)}
+        if isinstance(arguments, dict):
+            request_id = arguments.get("request_id")
+            if isinstance(request_id, str) and request_id.strip() != "":
+                body["request_id"] = request_id
+        return body
 
 
 def _no_live_version(_arguments):
@@ -99,12 +108,13 @@ def _reserve(connection, arguments, downstream):
             )
         result = _one_attempt(arguments, downstream, budget_seconds(connection, product_id))
         if result is None:
-            body = {
-                "request_id": request_id,
-                "status": "rejected",
-                "served_by_version": None,
-                "summary": _MISSED,
-            }
+            body = _present(
+                {
+                    "request_id": request_id,
+                    "status": "rejected",
+                    "summary": _MISSED,
+                }
+            )
             error = _MISSED
         else:
             body = _checked_body(request_id, result)
@@ -115,8 +125,8 @@ def _reserve(connection, arguments, downstream):
             "WHERE product_id = ? AND request_id = ? AND status IS NULL",
             (
                 body["status"],
-                body["summary"],
-                body["served_by_version"],
+                body.get("summary"),
+                body.get("served_by_version"),
                 json.dumps(body, sort_keys=True, separators=(",", ":")),
                 error,
                 product_id,
@@ -132,7 +142,7 @@ def _reserve(connection, arguments, downstream):
         event="deliver",
         product_id=product_id,
         request_id=request_id,
-        version=body["served_by_version"],
+        version=body.get("served_by_version"),
     )
     return body
 
@@ -188,12 +198,22 @@ def _lookup(connection, product_id, request_id):
 def _checked_body(request_id, result):
     if not isinstance(result, dict) or result.get("status") not in _STATUSES:
         raise ValueError("status must be handled, deferred, or rejected")
-    return {
-        "request_id": request_id,
-        "status": result["status"],
-        "served_by_version": result.get("served_by_version"),
-        "summary": result.get("summary"),
-    }
+    return _present(
+        {
+            "request_id": request_id,
+            "status": result["status"],
+            "served_by_version": result.get("served_by_version"),
+            "summary": result.get("summary"),
+        }
+    )
+
+
+def _present(body):
+    cleaned = {}
+    for key, value in body.items():
+        if value is not None:
+            cleaned[key] = value
+    return cleaned
 
 
 def _payload_text(payload):

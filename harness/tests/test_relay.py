@@ -1,6 +1,8 @@
 import json
 import logging
+import os
 import socket
+import tempfile
 import unittest
 
 from harness.front_door.registry import build_registry
@@ -150,6 +152,163 @@ class RelayLoopTest(unittest.TestCase):
         run(_keyed(), transport=fake, rounds=1)
         self.assertEqual(fake.replies[0]["output"]["contract_version"], "1")
         self.assertIsNone(fake.replies[0]["error"])
+
+    def test_call_fields_are_read_from_the_envelope(self):
+        calls = []
+        registry = build_registry()
+
+        def handler(arguments):
+            calls.append(arguments)
+            return {"accepted": True}
+
+        registry.handlers["submit_order"] = handler
+        fake = _FakeRelay(
+            [
+                {
+                    "message_id": "m1",
+                    "kind": "call",
+                    "name": "submit_order",
+                    "arguments": {},
+                    "input": {"order_id": "from-input", "kind": "new_product"},
+                },
+                {
+                    "message_id": "m2",
+                    "kind": "call",
+                    "tool": "submit_order",
+                    "payload": {
+                        "name": "submit_order",
+                        "arguments": {"order_id": "from-payload"},
+                    },
+                },
+                {
+                    "message_id": "m3",
+                    "kind": "call",
+                    "name": "submit_order",
+                    "order_id": "from-item",
+                    "run_id": "run-1",
+                    "order_kind": "change",
+                },
+                {
+                    "message_id": "m4",
+                    "kind": "call",
+                    "name": "submit_order",
+                    "jsonrpc": {
+                        "method": "tools/call",
+                        "params": {
+                            "name": "submit_order",
+                            "arguments": {"order_id": "from-rpc"},
+                        },
+                    },
+                },
+            ]
+        )
+        run(_keyed(), transport=fake, registry=registry, rounds=4)
+        self.assertEqual(
+            calls,
+            [
+                {"order_id": "from-input", "kind": "new_product"},
+                {"order_id": "from-payload"},
+                {"order_id": "from-item", "run_id": "run-1", "kind": "change"},
+                {"order_id": "from-rpc"},
+            ],
+        )
+        for reply in fake.replies:
+            self.assertIsNone(reply["error"])
+
+    def test_params_and_string_arguments_reach_the_handler(self):
+        calls = []
+        registry = build_registry()
+
+        def handler(arguments):
+            calls.append(arguments)
+            return {"accepted": True}
+
+        registry.handlers["submit_order"] = handler
+        fake = _FakeRelay(
+            [
+                {
+                    "message_id": "m1",
+                    "kind": "call",
+                    "name": "submit_order",
+                    "arguments": "{\"order_id\": \"o1\"}",
+                },
+                {
+                    "message_id": "m2",
+                    "kind": "call",
+                    "params": {
+                        "name": "submit_order",
+                        "arguments": {"order_id": "o2"},
+                    },
+                },
+            ]
+        )
+        run(_keyed(), transport=fake, registry=registry, rounds=2)
+        self.assertEqual(calls, [{"order_id": "o1"}, {"order_id": "o2"}])
+        self.assertIs(fake.replies[0]["output"]["accepted"], True)
+        self.assertIsNone(fake.replies[0]["error"])
+        self.assertIsNone(fake.replies[1]["error"])
+
+    def test_refused_submit_order_is_an_output_object(self):
+        fake = _FakeRelay(
+            [
+                {
+                    "message_id": "m1",
+                    "kind": "call",
+                    "name": "submit_order",
+                    "arguments": {},
+                }
+            ]
+        )
+        run(_keyed(), transport=fake, rounds=1)
+        reply = fake.replies[0]
+        self.assertIs(reply["output"]["accepted"], False)
+        self.assertIn("order_id", reply["output"]["message"])
+        self.assertIsNone(reply["error"])
+
+    def test_submit_order_call_is_accepted(self):
+        handle = tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False)
+        path = handle.name
+        handle.close()
+        previous = os.environ.get("HARNESS_DATABASE_URL")
+        os.environ["HARNESS_DATABASE_URL"] = path
+        fake = _FakeRelay(
+            [
+                {
+                    "message_id": "m1",
+                    "kind": "call",
+                    "name": "submit_order",
+                    "arguments": {
+                        "order_id": "order-1",
+                        "run_id": "run-1",
+                        "kind": "new_product",
+                        "client_name": "Example Goods",
+                        "request_text": "We want a returns desk.",
+                        "world": {
+                            "mcp_url": "http://synthetic.example/mcp",
+                            "factory_token": "factory-token-value",
+                            "app_token": "app-token-value",
+                            "expires_at": "2026-12-31T00:00:00Z",
+                        },
+                        "virtual_now": "2026-01-01T00:00:00Z",
+                    },
+                }
+            ]
+        )
+        try:
+            run(_keyed(), transport=fake, rounds=1)
+        finally:
+            if previous is None:
+                os.environ.pop("HARNESS_DATABASE_URL", None)
+            else:
+                os.environ["HARNESS_DATABASE_URL"] = previous
+            os.unlink(path)
+        reply = fake.replies[0]
+        self.assertIs(reply["output"]["accepted"], True)
+        self.assertTrue(reply["output"]["product_id"])
+        self.assertIsNone(reply["error"])
+        encoded = json.dumps(reply)
+        self.assertNotIn("factory-token-value", encoded)
+        self.assertNotIn("app-token-value", encoded)
 
     def test_nested_call_name_reaches_describe(self):
         fake = _FakeRelay(

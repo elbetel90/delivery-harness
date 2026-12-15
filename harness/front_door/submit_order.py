@@ -4,6 +4,8 @@ Tokens are written only on the runs row. The response and the log carry the
 token expiry, not the token.
 """
 
+import json
+import logging
 import os
 import sqlite3
 import time
@@ -13,6 +15,8 @@ from harness.config import load_config
 from harness.front_door.queue import enqueue
 from harness.log import emit
 from harness.migrate import apply, connect
+
+logger = logging.getLogger("harness.front_door")
 
 _REQUIRED = ("order_id", "run_id", "kind", "client_name", "request_text", "virtual_now")
 _WORLD = ("mcp_url", "factory_token", "app_token", "expires_at")
@@ -32,21 +36,23 @@ def submit_order(arguments, connection=None):
 
 
 def submit_order_tool(arguments):
-    """Tool adapter. A refused order is an error string and writes no row."""
+    """Tool adapter. A refused order is accepted false and writes no row."""
     try:
         return submit_order(arguments)
     except ValueError as error:
-        return str(error)
+        logger.error("submit_order refused: %s", error)
+        return {"accepted": False, "message": str(error)}
 
 
 def _validate(arguments):
     if not isinstance(arguments, dict):
         raise ValueError("submit_order arguments must be an object")
     missing = [name for name in _REQUIRED if _blank(arguments.get(name))]
-    world = arguments.get("world")
-    if not isinstance(world, dict):
+    world = _as_object(arguments.get("world"))
+    if world is None:
         missing.append("world")
     else:
+        arguments["world"] = world
         for name in _WORLD:
             if _blank(world.get(name)):
                 missing.append("world." + name)
@@ -61,6 +67,20 @@ def _validate(arguments):
 
 def _blank(value):
     return not isinstance(value, str) or value.strip() == ""
+
+
+def _as_object(value):
+    if isinstance(value, dict):
+        return value
+    if not isinstance(value, str) or value.strip() == "":
+        return None
+    try:
+        parsed = json.loads(value)
+    except ValueError:
+        return None
+    if isinstance(parsed, dict):
+        return parsed
+    return None
 
 
 def _open_configured():
@@ -85,11 +105,7 @@ def _accept(connection, arguments):
         ).fetchone()
         if existing is not None:
             connection.execute("ROLLBACK")
-            return {
-                "accepted": True,
-                "product_id": existing["product_id"],
-                "message": "already accepted",
-            }
+            return _accepted(existing["product_id"])
         if kind == "new_product":
             product_id = str(uuid.uuid4())
             connection.execute(
@@ -125,11 +141,7 @@ def _accept(connection, arguments):
         ).fetchone()
         if existing is None:
             raise
-        return {
-            "accepted": True,
-            "product_id": existing["product_id"],
-            "message": "already accepted",
-        }
+        return _accepted(existing["product_id"])
     except Exception:
         connection.execute("ROLLBACK")
         raise
@@ -140,6 +152,10 @@ def _accept(connection, arguments):
         product_id=product_id,
         expires_at=world["expires_at"],
     )
+    return _accepted(product_id)
+
+
+def _accepted(product_id):
     return {"accepted": True, "product_id": product_id, "message": "queued"}
 
 

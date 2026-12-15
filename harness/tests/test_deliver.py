@@ -6,7 +6,7 @@ import threading
 import time
 import unittest
 
-from harness.front_door.deliver import deliver
+from harness.front_door.deliver import deliver, deliver_tool
 from harness.migrate import apply, connect
 
 
@@ -97,6 +97,13 @@ class DeliverStoreTest(unittest.TestCase):
         self.assertEqual(calls, ["request-1"])
         self.assertTrue(started.is_set())
         os.unlink(path)
+
+    def test_refused_delivery_is_rejected_status(self):
+        result = deliver_tool({"request_id": "request-1"})
+        self.assertEqual(result["status"], "rejected")
+        self.assertEqual(result["request_id"], "request-1")
+        self.assertIn("product_id", result["summary"])
+        self.assertLessEqual(len(result["summary"]), 2000)
 
     def _database(self):
         handle = tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False)

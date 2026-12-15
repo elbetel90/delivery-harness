@@ -148,7 +148,17 @@ class McpFrontDoorTest(unittest.TestCase):
                     self.assertEqual(identity["contract_version"], "1")
                     self.assertIsInstance(identity["contract_version"], str)
                     self.assertFalse(body["result"]["isError"])
-                elif name in ("submit_order", "order_status", "deliver"):
+                elif name == "submit_order":
+                    refused = json.loads(text)
+                    self.assertFalse(body["result"]["isError"])
+                    self.assertIs(refused["accepted"], False)
+                    self.assertIn("missing", refused["message"])
+                elif name == "deliver":
+                    refused = json.loads(text)
+                    self.assertFalse(body["result"]["isError"])
+                    self.assertEqual(refused["status"], "rejected")
+                    self.assertIn("missing", refused["summary"])
+                elif name == "order_status":
                     self.assertTrue(body["result"]["isError"])
                     self.assertIn("missing", text)
             else:

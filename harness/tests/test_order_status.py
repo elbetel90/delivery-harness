@@ -41,11 +41,9 @@ class OrderStatusTest(unittest.TestCase):
             result = order_status({"order_id": "order-1"}, connection)
             self.assertLess(time.time() - started, 5)
             self.assertEqual(result["state"], "queued")
-            self.assertIsNone(result["release"])
-            self.assertEqual(
-                sorted(result.keys()),
-                ["note", "release", "stage", "state"],
-            )
+            self.assertNotIn("release", result)
+            self.assertNotIn("stage", result)
+            self.assertEqual(sorted(result.keys()), ["note", "state"])
             encoded = json.dumps(result)
             self.assertNotIn("factory-token-value", encoded)
             self.assertNotIn("app-token-value", encoded)
@@ -78,7 +76,7 @@ class OrderStatusTest(unittest.TestCase):
             )
             result = order_status({"order_id": "order-f"}, connection)
             self.assertEqual(result["state"], "failed")
-            self.assertIsNone(result["release"])
+            self.assertEqual(sorted(result.keys()), ["state"])
             stored = connection.execute(
                 "SELECT state FROM orders WHERE order_id = 'order-f'"
             ).fetchone()
@@ -100,7 +98,7 @@ class OrderStatusTest(unittest.TestCase):
             )
             result = order_status({"order_id": "change-1"}, connection)
             self.assertEqual(result["state"], "queued")
-            self.assertIsNone(result["release"])
+            self.assertNotIn("release", result)
             live = connection.execute(
                 "SELECT live_version_id FROM products WHERE product_id = 'product-1'"
             ).fetchone()

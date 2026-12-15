@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from harness.front_door import submit_order as submit_module
-from harness.front_door.submit_order import submit_order
+from harness.front_door.submit_order import submit_order, submit_order_tool
 from harness.migrate import apply, connect
 
 
@@ -67,8 +67,7 @@ class SubmitOrderTest(unittest.TestCase):
         try:
             first = submit_order(_order(), connection)
             second = submit_order(_order(), connection)
-            self.assertEqual(second["product_id"], first["product_id"])
-            self.assertEqual(second["message"], "already accepted")
+            self.assertEqual(second, first)
             self.assertEqual(
                 connection.execute("SELECT COUNT(*) AS n FROM orders").fetchone()["n"],
                 1,
@@ -77,6 +76,25 @@ class SubmitOrderTest(unittest.TestCase):
                 connection.execute("SELECT COUNT(*) AS n FROM jobs").fetchone()["n"],
                 1,
             )
+        finally:
+            connection.close()
+            os.unlink(path)
+
+    def test_refused_order_is_an_object(self):
+        result = submit_order_tool({})
+        self.assertIs(result["accepted"], False)
+        self.assertIn("order_id", result["message"])
+        self.assertNotIn("product_id", result)
+
+    def test_world_json_string_is_stored(self):
+        connection, path = self._database()
+        try:
+            arguments = _order()
+            arguments["world"] = json.dumps(arguments["world"])
+            result = submit_order(arguments, connection)
+            self.assertIs(result["accepted"], True)
+            stored = connection.execute("SELECT mcp_url FROM runs").fetchone()
+            self.assertEqual(stored["mcp_url"], "https://world.example/mcp")
         finally:
             connection.close()
             os.unlink(path)
