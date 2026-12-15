@@ -5,7 +5,17 @@ import unittest
 from harness.front_door.order_status import order_status
 from harness.front_door.submit_order import submit_order
 from harness.migrate import apply, connect
-from harness.orders import B34, FAIL_FROM, FORWARD, ILLEGAL, NOT_FOUND, STATES, transition
+from harness.orders import (
+    B34,
+    B34_DEFAULT,
+    FAIL_FROM,
+    FORWARD,
+    ILLEGAL,
+    NOT_FOUND,
+    RETRY,
+    STATES,
+    transition,
+)
 
 
 def _order(**overrides):
@@ -28,17 +38,17 @@ def _order(**overrides):
     return arguments
 
 
-# Every forward step, plus failed from each state that has not gone live.
-LEGAL = list(FORWARD) + [(src, "failed") for src in FAIL_FROM]
+# Every forward step, failed from each state before live, and the retry.
+LEGAL = list(FORWARD) + [(src, "failed") for src in FAIL_FROM] + list(RETRY)
 
-# One required refusal, plus the other jumps the fallback forbids.
+# Jumps that stay refused. failed returns only to building.
 ILLEGAL_EDGES = (
-    ("failed", "building"),
     ("queued", "building"),
     ("building", "discovering"),
     ("live", "failed"),
     ("discovering", "discovering"),
     ("failed", "queued"),
+    ("failed", "discovering"),
 )
 
 
@@ -46,7 +56,7 @@ class TransitionTest(unittest.TestCase):
     def test_legal_edges(self):
         connection, path = self._database()
         try:
-            self.assertEqual(len(LEGAL), 10)
+            self.assertEqual(len(LEGAL), 11)
             for index, (src, dst) in enumerate(LEGAL):
                 order_id = "legal-%s" % index
                 self._insert(connection, order_id, src, "old-stage", "old-note")
@@ -81,19 +91,23 @@ class TransitionTest(unittest.TestCase):
             connection.close()
             os.unlink(path)
 
-    def test_b34_failed_to_building_stays_failed(self):
+    def test_b34_default_records_the_superseded_fallback(self):
+        self.assertEqual(B34_DEFAULT["question_id"], "B34")
+        self.assertIs(B34_DEFAULT["is_default"], True)
+        self.assertIn("no exit", B34_DEFAULT["statement"])
+
+    def test_b34_failed_returns_to_building_on_the_same_order(self):
         self.assertEqual(B34["question_id"], "B34")
-        self.assertIs(B34["is_default"], True)
+        self.assertIs(B34["is_default"], False)
         connection, path = self._database()
         try:
             self._insert(connection, "order-f", "failed", "gave-up", "stopped")
-            with self.assertRaises(ValueError) as caught:
-                transition("order-f", "building", "implement", "try again", connection)
-            self.assertEqual(str(caught.exception), ILLEGAL)
+            result = transition("order-f", "building", "implement", "try again", connection)
+            self.assertEqual(result["state"], "building")
             row = self._row(connection, "order-f")
-            self.assertEqual(row["state"], "failed")
-            self.assertEqual(row["stage"], "gave-up")
-            self.assertEqual(row["note"], "stopped")
+            self.assertEqual(row["state"], "building")
+            self.assertEqual(row["stage"], "implement")
+            self.assertEqual(row["note"], "try again")
             self.assertEqual(row["order_id"], "order-f")
             self.assertEqual(
                 connection.execute("SELECT COUNT(*) AS n FROM orders").fetchone()["n"],

@@ -1,9 +1,10 @@
-"""Order state machine. A failed order stays failed.
+"""Order state machine.
 
 States move one step forward. Any step before live may go to failed.
-failed and live have no exit. A new attempt is a new order_id.
-The note is shown by order_status, so tokens are removed before the write.
-Budget figures on the run are left unset for a later task.
+A failed order keeps its order_id and can return to building.
+live has no exit. The note is shown by order_status, so tokens are
+removed before the write. Budget figures on the run are left unset
+for a later task.
 """
 
 import os
@@ -36,8 +37,11 @@ FORWARD = (
 # failed means the order never became releasable, so live is not a source.
 FAIL_FROM = ("queued", "discovering", "building", "testing", "deploying")
 
-# B34 is unanswered. This is the default until a person says otherwise.
-B34 = {
+# Retry keeps the order_id Sim Hours issued. Other exits from failed stay closed.
+RETRY = (("failed", "building"),)
+
+# Superseded fallback, kept so the mold can still show what we would have shipped.
+B34_DEFAULT = {
     "question_id": "B34",
     "statement": (
         "Allowed states move forward only. failed has no exit. "
@@ -45,6 +49,20 @@ B34 = {
     ),
     "reason": "The contract does not say whether failed can return to building.",
     "is_default": True,
+}
+
+# Answered: order_status is our report. The shift starts at mark_build_complete.
+B34 = {
+    "question_id": "B34",
+    "statement": (
+        "The same order_id can return from failed to building. "
+        "A retry does not get a new order_id."
+    ),
+    "reason": (
+        "Sim Hours only polls order_status. "
+        "The shift starts when mark_build_complete is called."
+    ),
+    "is_default": False,
 }
 
 
@@ -86,7 +104,7 @@ def _apply(connection, order, to_state, stage, note):
 def _legal(src, dst):
     if not isinstance(dst, str):
         return False
-    if (src, dst) in FORWARD:
+    if (src, dst) in FORWARD or (src, dst) in RETRY:
         return True
     return dst == "failed" and src in FAIL_FROM
 
