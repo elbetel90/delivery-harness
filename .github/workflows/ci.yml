@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: install
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -c "import harness"
+
+      - name: migrate throwaway database
+        run: |
+          .venv/bin/python -c "from harness.migrate import apply, connect; print(apply(connect()))"
+
+      - name: unit tests
+        run: .venv/bin/python -m unittest discover -s harness/tests -v
+
+      - name: secret scan
+        run: .venv/bin/python -m harness.secret_scan
+
+      - name: secret scan rejects the fixture
+        run: |
+          if .venv/bin/python -m harness.secret_scan --paths harness/tests/fixtures/banned_token.txt; then
+            echo "secret scan did not reject the fixture"
+            exit 1
+          fi
+          echo "secret scan rejected the fixture"

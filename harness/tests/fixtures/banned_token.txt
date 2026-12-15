@@ -1,0 +1,3 @@
+This file is a test input for the secret scan. It is not a real credential.
+AKIAIOSFODNN7EXAMPLE
+Authorization: Bearer fixture-token-not-a-real-secret
