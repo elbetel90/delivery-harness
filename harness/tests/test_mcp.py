@@ -148,11 +148,9 @@ class McpFrontDoorTest(unittest.TestCase):
                     self.assertEqual(identity["contract_version"], "1")
                     self.assertIsInstance(identity["contract_version"], str)
                     self.assertFalse(body["result"]["isError"])
-                elif name in ("submit_order", "order_status"):
+                elif name in ("submit_order", "order_status", "deliver"):
                     self.assertTrue(body["result"]["isError"])
                     self.assertIn("missing", text)
-                else:
-                    self.assertEqual(text, "not implemented")
             else:
                 self.assertEqual(call_status, 401, body)
                 self.assertNotIn("not implemented", json.dumps(body))

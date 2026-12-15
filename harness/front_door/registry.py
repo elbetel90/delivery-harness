@@ -5,15 +5,10 @@ Argument schemas name the fields from the factory contract and do not add types.
 
 import json
 
+from harness.front_door.deliver import deliver_tool
 from harness.front_door.describe import describe
 from harness.front_door.order_status import order_status_tool
 from harness.front_door.submit_order import submit_order_tool
-
-_NOT_IMPLEMENTED = "not implemented"
-
-
-def _not_implemented(_arguments):
-    return _NOT_IMPLEMENTED
 
 
 def _object(properties):
@@ -107,7 +102,7 @@ def build_registry():
                 "inputSchema": _names(
                     "product_id", "request_id", "kind", "virtual_now", "payload"
                 ),
-                "handler": _not_implemented,
+                "handler": deliver_tool,
             },
         ]
     )
