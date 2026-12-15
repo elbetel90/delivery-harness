@@ -1,0 +1,39 @@
+"""ask_person guardrails. Over-long questions are refused, not truncated.
+
+Question text is stored as the grading record. It is not a system prompt.
+"""
+
+from harness.questions import count, record
+
+LIMIT = 500
+CAP = 60
+FILL_DEFAULTS = "question cap reached; fill defaults"
+
+
+class AskRefused(ValueError):
+    """The question was not sent."""
+
+
+def ask(client, connection, order_id, persona_id, question):
+    """Send one question, or refuse before any network call."""
+    if not isinstance(question, str):
+        raise AskRefused("question must be a string")
+    if len(question) > LIMIT:
+        raise AskRefused("question exceeds 500 characters")
+    if count(order_id, connection) >= CAP:
+        raise AskRefused(FILL_DEFAULTS)
+    result = client.call(
+        "ask_person",
+        {"persona_id": persona_id, "question": question},
+        "factory",
+    )
+    answer = _answer(result)
+    return record(order_id, persona_id, question, answer, connection)
+
+
+def _answer(result):
+    if isinstance(result, str):
+        return result
+    if isinstance(result, dict) and isinstance(result.get("answer"), str):
+        return result["answer"]
+    raise AskRefused("ask_person answer must be a string")
