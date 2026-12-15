@@ -1,10 +1,13 @@
 import os
 import tempfile
+import threading
+import time
 import unittest
 
 from harness.front_door.order_status import order_status
 from harness.front_door.submit_order import submit_order
 from harness.migrate import apply, connect
+from harness.worker.run import run
 from harness.orders import (
     B34,
     B34_DEFAULT,
@@ -119,25 +122,44 @@ class TransitionTest(unittest.TestCase):
 
     def test_queued_becomes_discovering_when_discovery_starts(self):
         connection, path = self._database()
+        submit_order(_order(), connection)
+        connection.close()
+        stop = threading.Event()
+        claimed = []
+        worker = threading.Thread(target=run, args=(path, "worker-a", stop, claimed))
+        worker.start()
         try:
-            submit_order(_order(), connection)
-            transition("order-1", "discovering", "discover", None, connection)
-            result = order_status({"order_id": "order-1"}, connection)
+            deadline = time.time() + 2
+            result = None
+            while time.time() < deadline:
+                result = self._status(path)
+                if result["state"] == "discovering":
+                    break
+                time.sleep(0.01)
             self.assertEqual(result["state"], "discovering")
             self.assertEqual(result["stage"], "discover")
-            run = connection.execute("SELECT * FROM runs WHERE run_id = 'run-1'").fetchone()
-            self.assertEqual(run["run_id"], "run-1")
-            self.assertEqual(run["factory_token"], "factory-token-value")
-            self.assertEqual(run["app_token"], "app-token-value")
-            self.assertEqual(run["expires_at"], "2026-12-31T00:00:00Z")
-            self.assertEqual(run["mcp_url"], "https://world.example/mcp")
-            self.assertEqual(run["virtual_now"], "2026-01-01T00:00:00Z")
-            self.assertEqual(run["model_gateway_address"], "https://gateway.example")
-            self.assertEqual(run["model_gateway_key"], "gateway-key-value")
-            self.assertIsNone(run["budget"])
-            self.assertIsNone(run["spent"])
+            self.assertEqual(len(claimed), 1)
+            self.assertEqual(claimed[0]["job_type"], "discover")
+            reader = connect(path)
+            try:
+                stored = reader.execute(
+                    "SELECT * FROM runs WHERE run_id = 'run-1'"
+                ).fetchone()
+            finally:
+                reader.close()
+            self.assertEqual(stored["run_id"], "run-1")
+            self.assertEqual(stored["factory_token"], "factory-token-value")
+            self.assertEqual(stored["app_token"], "app-token-value")
+            self.assertEqual(stored["expires_at"], "2026-12-31T00:00:00Z")
+            self.assertEqual(stored["mcp_url"], "https://world.example/mcp")
+            self.assertEqual(stored["virtual_now"], "2026-01-01T00:00:00Z")
+            self.assertEqual(stored["model_gateway_address"], "https://gateway.example")
+            self.assertEqual(stored["model_gateway_key"], "gateway-key-value")
+            self.assertIsNone(stored["budget"])
+            self.assertIsNone(stored["spent"])
         finally:
-            connection.close()
+            stop.set()
+            worker.join(timeout=2)
             os.unlink(path)
 
     def test_note_writer_strips_tokens(self):
@@ -191,6 +213,13 @@ class TransitionTest(unittest.TestCase):
             "SELECT order_id, state, stage, note FROM orders WHERE order_id = ?",
             (order_id,),
         ).fetchone()
+
+    def _status(self, path):
+        reader = connect(path)
+        try:
+            return order_status({"order_id": "order-1"}, reader)
+        finally:
+            reader.close()
 
     def _database(self):
         handle = tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False)

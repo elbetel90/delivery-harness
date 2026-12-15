@@ -1,12 +1,14 @@
 """Worker process. It claims queued jobs and does not serve the front door.
 
-The loop returns to the stop flag between claims. The MCP server does not start it.
+A discover job moves that order to discovering. The loop returns to the
+stop flag between claims. The MCP server does not start it.
 """
 
 import sys
 
 from harness.front_door.queue import claim
 from harness.migrate import apply, connect
+from harness.orders import transition
 
 
 def run(database, worker_id, stop, claimed, poll=0.01):
@@ -16,6 +18,9 @@ def run(database, worker_id, stop, claimed, poll=0.01):
         job = claim(connection, worker_id)
         if job is not None:
             claimed.append(job)
+            if job["job_type"] == "discover":
+                transition(job["order_id"], "discovering", "discover", None, connection)
+                connection.commit()
         stop.wait(poll)
     connection.close()
 
