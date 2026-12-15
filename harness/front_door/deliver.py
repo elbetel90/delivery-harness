@@ -1,0 +1,202 @@
+"""Store the first deliver result and return it for the same request id.
+
+The row is reserved before the downstream call. A second call does not call
+downstream again. The payload is stored and is not written to the log.
+"""
+
+import json
+import os
+import threading
+
+from harness.config import load_config
+from harness.log import emit
+from harness.migrate import apply, connect
+
+_STATUSES = ("handled", "deferred", "rejected")
+_REQUIRED = ("product_id", "request_id", "kind", "virtual_now")
+_HALDEN = "Halden Trail"
+_DEFAULT_SECONDS = 60
+_HALDEN_SECONDS = 120
+_MISSED = "deadline missed"
+
+
+def deliver(arguments, connection=None, downstream=None):
+    """Return the stored result, or raise ValueError when the call is refused."""
+    _validate(arguments)
+    if downstream is None:
+        downstream = _no_live_version
+    owned = connection is None
+    if owned:
+        connection = _open_configured()
+    try:
+        return _reserve(connection, arguments, downstream)
+    finally:
+        if owned:
+            connection.close()
+
+
+def deliver_tool(arguments):
+    """Tool adapter. A refused delivery is an error string and writes no row."""
+    try:
+        return deliver(arguments)
+    except ValueError as error:
+        return str(error)
+
+
+def _no_live_version(_arguments):
+    return {
+        "status": "rejected",
+        "summary": "no live version",
+        "served_by_version": None,
+    }
+
+
+def _validate(arguments):
+    if not isinstance(arguments, dict):
+        raise ValueError("deliver arguments must be an object")
+    missing = [name for name in _REQUIRED if _blank(arguments.get(name))]
+    if "payload" not in arguments or arguments.get("payload") is None:
+        missing.append("payload")
+    if missing:
+        raise ValueError("missing " + ", ".join(missing))
+
+
+def _blank(value):
+    return not isinstance(value, str) or value.strip() == ""
+
+
+def _open_configured():
+    database = load_config(os.environ).database_url
+    if not database:
+        raise ValueError("database is not configured")
+    connection = connect(database)
+    apply(connection)
+    return connection
+
+
+def _reserve(connection, arguments, downstream):
+    connection.isolation_level = None
+    product_id = arguments["product_id"]
+    request_id = arguments["request_id"]
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        existing = _lookup(connection, product_id, request_id)
+        if existing is not None and existing["status"]:
+            connection.execute("ROLLBACK")
+            return json.loads(existing["first_result"])
+        if existing is None:
+            connection.execute(
+                "INSERT INTO deliveries ("
+                "product_id, request_id, kind, virtual_now, payload"
+                ") VALUES (?, ?, ?, ?, ?)",
+                (
+                    product_id,
+                    request_id,
+                    arguments["kind"],
+                    arguments["virtual_now"],
+                    _payload_text(arguments["payload"]),
+                ),
+            )
+        result = _one_attempt(arguments, downstream, budget_seconds(connection, product_id))
+        if result is None:
+            body = {
+                "request_id": request_id,
+                "status": "rejected",
+                "served_by_version": None,
+                "summary": _MISSED,
+            }
+            error = _MISSED
+        else:
+            body = _checked_body(request_id, result)
+            error = None
+        connection.execute(
+            "UPDATE deliveries SET status = ?, summary = ?, served_by_version = ?, "
+            "first_result = ?, error = ? "
+            "WHERE product_id = ? AND request_id = ? AND status IS NULL",
+            (
+                body["status"],
+                body["summary"],
+                body["served_by_version"],
+                json.dumps(body, sort_keys=True, separators=(",", ":")),
+                error,
+                product_id,
+                request_id,
+            ),
+        )
+        connection.execute("COMMIT")
+    except Exception:
+        connection.execute("ROLLBACK")
+        raise
+    emit(
+        "info",
+        event="deliver",
+        product_id=product_id,
+        request_id=request_id,
+        version=body["served_by_version"],
+    )
+    return body
+
+
+def budget_seconds(connection, product_id):
+    """Deadline for this product's run. Halden Trail is 120; anything else is 60."""
+    row = connection.execute(
+        "SELECT runs.deadline_seconds, runs.scenario_identity, orders.client_name "
+        "FROM orders LEFT JOIN runs ON runs.run_id = orders.run_id "
+        "WHERE orders.product_id = ? "
+        "ORDER BY orders.accepted_at DESC LIMIT 1",
+        (product_id,),
+    ).fetchone()
+    if row is None:
+        return _DEFAULT_SECONDS
+    if row["deadline_seconds"]:
+        return float(row["deadline_seconds"])
+    if row["scenario_identity"] == _HALDEN or row["client_name"] == _HALDEN:
+        return _HALDEN_SECONDS
+    return _DEFAULT_SECONDS
+
+
+def _one_attempt(arguments, downstream, seconds):
+    """Call downstream once. A late return is abandoned and not retried."""
+    box = {}
+
+    def run():
+        try:
+            box["result"] = downstream(arguments)
+        except Exception as error:
+            box["error"] = error
+        box["done"] = True
+
+    thread = threading.Thread(target=run)
+    thread.daemon = True
+    thread.start()
+    thread.join(seconds)
+    if not box.get("done"):
+        return None
+    if "error" in box:
+        raise box["error"]
+    return box.get("result")
+
+
+def _lookup(connection, product_id, request_id):
+    return connection.execute(
+        "SELECT status, first_result FROM deliveries "
+        "WHERE product_id = ? AND request_id = ?",
+        (product_id, request_id),
+    ).fetchone()
+
+
+def _checked_body(request_id, result):
+    if not isinstance(result, dict) or result.get("status") not in _STATUSES:
+        raise ValueError("status must be handled, deferred, or rejected")
+    return {
+        "request_id": request_id,
+        "status": result["status"],
+        "served_by_version": result.get("served_by_version"),
+        "summary": result.get("summary"),
+    }
+
+
+def _payload_text(payload):
+    if isinstance(payload, str):
+        return payload
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"))

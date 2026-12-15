@@ -3,11 +3,12 @@
 Argument schemas name the fields from the factory contract and do not add types.
 """
 
-_NOT_IMPLEMENTED = "not implemented"
+import json
 
-
-def _not_implemented(_arguments):
-    return _NOT_IMPLEMENTED
+from harness.front_door.deliver import deliver_tool
+from harness.front_door.describe import describe
+from harness.front_door.order_status import order_status_tool
+from harness.front_door.submit_order import submit_order_tool
 
 
 def _object(properties):
@@ -60,9 +61,15 @@ class Registry(object):
             return None
         if arguments is None:
             arguments = {}
-        text = handler(arguments)
+        value = handler(arguments)
+        if isinstance(value, dict):
+            encoded = json.dumps(value, sort_keys=True, separators=(",", ":"))
+            return {
+                "content": [{"type": "text", "text": encoded}],
+                "isError": False,
+            }
         return {
-            "content": [{"type": "text", "text": text}],
+            "content": [{"type": "text", "text": value}],
             "isError": True,
         }
 
@@ -75,19 +82,19 @@ def build_registry():
                 "name": "describe",
                 "description": "Report this factory's contract identity.",
                 "inputSchema": _object({}),
-                "handler": _not_implemented,
+                "handler": describe,
             },
             {
                 "name": "submit_order",
                 "description": "Accept an order and return without building it.",
                 "inputSchema": _SUBMIT_ORDER,
-                "handler": _not_implemented,
+                "handler": submit_order_tool,
             },
             {
                 "name": "order_status",
                 "description": "Report the state of one order.",
                 "inputSchema": _names("order_id"),
-                "handler": _not_implemented,
+                "handler": order_status_tool,
             },
             {
                 "name": "deliver",
@@ -95,7 +102,7 @@ def build_registry():
                 "inputSchema": _names(
                     "product_id", "request_id", "kind", "virtual_now", "payload"
                 ),
-                "handler": _not_implemented,
+                "handler": deliver_tool,
             },
         ]
     )
