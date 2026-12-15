@@ -7,20 +7,19 @@ Git commit and branch rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 Register with Relay. The harness connects out to Sim Hours. No public hostname is required.
 
 ```sh
-export SIMHOURS_RELAY_KEY=shown-once-key
-export HARNESS_RELAY_URL=https://simhours.example/api/mcp/relay
+cp .env.example .env
 python3 -m harness.front_door.relay
 ```
 
-The client reads the key from the environment and does not log it.
+Fill `SIMHOURS_RELAY_KEY` and `HARNESS_RELAY_URL` in `.env`. The client reads the key from the environment and does not log it. On startup it fills unset names from `.env`. A name already set in the shell wins.
 
 A separate process can listen on HTTP at `127.0.0.1`. It does not terminate TLS. `GET /health` returns `ok` when that process is up. Product app ports bind to loopback as well.
 
 ```sh
-export HARNESS_PUBLIC_BASE_URL=https://your-host.example
-export HARNESS_REGISTRATION_SECRET_PATH=/path/to/secret
 ./scripts/https-reach.sh 8080
 ```
+
+`HARNESS_PUBLIC_BASE_URL` and `HARNESS_REGISTRATION_SECRET_PATH` come from `.env` unless the shell already set them. The script reads those names from the environment.
 
 The script requests `http://127.0.0.1:8080/health`. A body of `ok` means the call reached this process.
 

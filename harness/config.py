@@ -7,9 +7,12 @@ Personal access tokens are not configuration.
 
 import logging
 import os
+import re
 import socket
 
 logger = logging.getLogger("harness.config")
+
+_ENV_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 LISTEN_ADDRESS = "HARNESS_LISTEN_ADDRESS"
 PUBLIC_BASE_URL = "HARNESS_PUBLIC_BASE_URL"
@@ -58,6 +61,48 @@ def _split_list(value):
     if not value:
         return []
     return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def _parse_env_line(line):
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    if stripped.startswith("export "):
+        stripped = stripped[len("export "):].strip()
+    if "=" not in stripped:
+        return None
+    key, value = stripped.split("=", 1)
+    key = key.strip()
+    if not _ENV_KEY.match(key):
+        return None
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        value = value[1:-1]
+    return key, value
+
+
+def load_env_file(path=None, environ=None):
+    """Fill unset names from a .env file. A name already in environ wins.
+
+    A missing file is ignored. Values are not logged. Import does not call this.
+    """
+    if environ is None:
+        environ = os.environ
+    if path is None:
+        path = os.path.join(os.getcwd(), ".env")
+    try:
+        with open(path, "r") as handle:
+            text = handle.read()
+    except (OSError, UnicodeError):
+        return
+    for line in text.splitlines():
+        parsed = _parse_env_line(line)
+        if parsed is None:
+            continue
+        key, value = parsed
+        if key in environ:
+            continue
+        environ[key] = value
 
 
 def load_config(environ):
