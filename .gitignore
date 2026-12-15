@@ -18,3 +18,6 @@ node_modules/
 /plans/
 /project-breakdown.md
 /tasks-breakdown.md
+
+# evidence exports stay local
+/export/
