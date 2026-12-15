@@ -4,9 +4,17 @@ Git commit and branch rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Reachability
 
-The process listens on HTTP at `127.0.0.1` only. A TLS terminator on the same machine (Caddy, ngrok, or a cloud HTTPS proxy) is the public ingress. This process does not terminate TLS.
+Register with Relay. The harness connects out to Sim Hours. No public hostname is required.
 
-`HARNESS_PUBLIC_BASE_URL` is the `https://` address you register. Product app ports bind to loopback as well. Callers use the public URL.
+```sh
+export SIMHOURS_RELAY_KEY=shown-once-key
+export HARNESS_RELAY_URL=https://simhours.example/api/mcp/relay
+python3 -m harness.front_door.relay
+```
+
+The client reads the key from the environment and does not log it.
+
+A separate process can listen on HTTP at `127.0.0.1`. It does not terminate TLS. `GET /health` returns `ok` when that process is up. Product app ports bind to loopback as well.
 
 ```sh
 export HARNESS_PUBLIC_BASE_URL=https://your-host.example
@@ -14,9 +22,9 @@ export HARNESS_REGISTRATION_SECRET_PATH=/path/to/secret
 ./scripts/https-reach.sh 8080
 ```
 
-The script requests `http://127.0.0.1:8080/health`. That route only reports that the process is up. A body of `ok` means the call reached this process.
+The script requests `http://127.0.0.1:8080/health`. A body of `ok` means the call reached this process.
 
-Point the terminator at `127.0.0.1:8080`. Two shapes that do that:
+`HARNESS_PUBLIC_BASE_URL` is the `https://` address of a TLS terminator on the same machine (Caddy, ngrok, or a cloud HTTPS proxy). Point the terminator at `127.0.0.1:8080`. Two shapes that do that:
 
 ```
 # Caddyfile

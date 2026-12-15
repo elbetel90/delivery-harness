@@ -28,6 +28,7 @@ REDACTED_FIELDS = (
     "bearer",
     "secret",
     "model_gateway_key",
+    "relay_key",
 )
 _LEVELS = {
     "debug": logging.DEBUG,
