@@ -7,7 +7,7 @@ the public https URL stored in configuration.
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from harness.config import load_config, logger, read_registration_secret
+from harness.config import load_config, load_env_file, logger, read_registration_secret
 from harness.front_door.streamable_http import MCP_PATH, StreamableHttpTransport
 from harness.log import emit
 
@@ -96,6 +96,7 @@ def front_door_handler(verifier=None, registry=None, server_info=None):
 
 def serve(environ=None):
     if environ is None:
+        load_env_file()
         environ = os.environ
     config, host, port = ready(environ)
     handler = front_door_handler(

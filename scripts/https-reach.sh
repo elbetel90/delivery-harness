@@ -14,8 +14,22 @@ fi
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 PORT=$1
-export HARNESS_LISTEN_ADDRESS="127.0.0.1:${PORT}"
 export PYTHONPATH="${ROOT}${PYTHONPATH:+:$PYTHONPATH}"
+
+# Fill unset names from .env with the same reader the process uses, then
+# start this script again so the checks below see them. A shell value wins.
+if [ -f .env ] && [ "${HARNESS_DOTENV_LOADED:-}" != "1" ]; then
+  exec python3 -c '
+import os
+import sys
+from harness.config import load_env_file
+load_env_file()
+os.environ["HARNESS_DOTENV_LOADED"] = "1"
+os.execvp(sys.argv[1], sys.argv[1:])
+' "$0" "$@"
+fi
+
+export HARNESS_LISTEN_ADDRESS="127.0.0.1:${PORT}"
 
 case "${HARNESS_PUBLIC_BASE_URL:-}" in
   https://*) ;;

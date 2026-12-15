@@ -45,13 +45,15 @@ def _read(connection, order_id):
     if row is None:
         raise ValueError(NOT_FOUND)
     secrets = (row["factory_token"], row["app_token"])
-    release = _clean(row["release_snapshot"], secrets)
-    return {
-        "state": row["state"],
-        "stage": row["stage"],
-        "note": _clean(row["note"], secrets),
-        "release": release,
-    }
+    result = {"state": row["state"]}
+    for key, value in (
+        ("stage", row["stage"]),
+        ("note", _clean(row["note"], secrets)),
+        ("release", _clean(row["release_snapshot"], secrets)),
+    ):
+        if isinstance(value, str) and value.strip() != "":
+            result[key] = value
+    return result
 
 
 def _clean(value, secrets):

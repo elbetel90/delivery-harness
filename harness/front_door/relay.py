@@ -11,7 +11,7 @@ import os
 import sys
 import urllib.request
 
-from harness.config import load_config
+from harness.config import load_config, load_env_file
 from harness.front_door.protocol import PROTOCOL_VERSION
 from harness.front_door.registry import build_registry
 from harness.log import emit
@@ -64,25 +64,136 @@ def _webhook_id(item):
     return None
 
 
-def _target(item):
-    nested = item.get("call")
-    if not isinstance(nested, dict):
-        nested = {}
-    name = ""
-    for source in (item, nested):
-        for key in ("name", "tool"):
+_CONTAINERS = (
+    "call",
+    "params",
+    "request",
+    "body",
+    "message",
+    "data",
+    "payload",
+    "input",
+    "jsonrpc",
+    "rpc",
+    "tool_call",
+    "invocation",
+)
+_NAME_KEYS = ("name", "tool", "tool_name", "toolName")
+_ARGUMENT_KEYS = ("arguments", "args", "input", "parameters")
+_FIELD_KEYS = (
+    "order_id",
+    "run_id",
+    "client_name",
+    "request_text",
+    "world",
+    "virtual_now",
+    "product_id",
+    "model_gateway",
+    "request_id",
+)
+_INBOX_KINDS = ("call", "health", "webhook", "probe")
+
+
+def _sources(item):
+    found = []
+    pending = [(item, 0)]
+    while pending:
+        current, depth = pending.pop(0)
+        parsed = current if isinstance(current, dict) else _object_value(current)
+        if not isinstance(parsed, dict):
+            continue
+        if any(parsed is previous for previous in found):
+            continue
+        found.append(parsed)
+        if depth >= 4:
+            continue
+        for key in _CONTAINERS:
+            child = parsed.get(key)
+            if isinstance(child, dict) or isinstance(child, str):
+                pending.append((child, depth + 1))
+    return found
+
+
+def _object_value(value):
+    if isinstance(value, dict):
+        return value
+    if not isinstance(value, str) or value.strip() == "":
+        return None
+    try:
+        parsed = json.loads(value)
+    except ValueError:
+        return None
+    if isinstance(parsed, dict):
+        return parsed
+    return None
+
+
+def _field_score(value):
+    if not isinstance(value, dict):
+        return -1
+    return sum(1 for key in _FIELD_KEYS if key in value)
+
+
+def _picked_fields(source):
+    picked = {}
+    for key in _FIELD_KEYS:
+        if key in source:
+            picked[key] = source[key]
+    kind = source.get("kind")
+    if isinstance(kind, str) and kind not in _INBOX_KINDS:
+        picked["kind"] = kind
+    if "kind" not in picked:
+        for key in ("order_kind", "delivery_kind"):
             found = _text(source.get(key))
             if found:
+                picked["kind"] = found
+                break
+    return picked
+
+
+def _key_paths(value, prefix, depth, found):
+    parsed = value if isinstance(value, dict) else _object_value(value)
+    if not isinstance(parsed, dict) or depth > 3:
+        return
+    for key in sorted(parsed.keys()):
+        path = key if prefix == "" else prefix + "." + key
+        found.append(path)
+        child = parsed.get(key)
+        if isinstance(child, dict) or (isinstance(child, str) and child[:1] == "{"):
+            _key_paths(child, path, depth + 1, found)
+
+
+def _target(item):
+    sources = _sources(item)
+    name = ""
+    for source in sources:
+        for key in _NAME_KEYS:
+            found = _text(source.get(key))
+            if found and found not in _INBOX_KINDS:
                 name = found
                 break
         if name:
             break
-    arguments = item.get("arguments")
-    if arguments is None:
-        arguments = nested.get("arguments")
-    if not isinstance(arguments, dict):
-        arguments = {}
-    return name, arguments
+    best = {}
+    best_score = 0
+    for source in sources:
+        candidates = []
+        for key in _ARGUMENT_KEYS:
+            parsed = _object_value(source.get(key))
+            if parsed is not None:
+                candidates.append(parsed)
+        if _field_score(source) > 0:
+            candidates.append(_picked_fields(source))
+        for candidate in candidates:
+            score = _field_score(candidate)
+            if score > best_score:
+                best = candidate
+                best_score = score
+    if name != "describe" and name and best_score <= 0 and isinstance(item, dict):
+        paths = []
+        _key_paths(item, "", 0, paths)
+        logger.error("relay call %s keys %s", name, ",".join(paths))
+    return name, best
 
 
 def _contains_nul(value):
@@ -381,6 +492,7 @@ def _tool_result(result):
 
 
 def main(argv=None):
+    load_env_file()
     try:
         run()
     except KeyboardInterrupt:
