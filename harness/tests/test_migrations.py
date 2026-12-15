@@ -10,8 +10,18 @@ class MigrationTest(unittest.TestCase):
         first = apply(connection)
         self.assertEqual(
             first,
-            ["001_schema.sql", "002_jobs.sql", "003_run_deadline.sql", "004_mold_answers.sql"],
+            [
+                "001_schema.sql",
+                "002_jobs.sql",
+                "003_run_deadline.sql",
+                "004_mold_answers.sql",
+                "005_question_log.sql",
+                "006_approval_key.sql",
+            ],
         )
+        question_columns = [row["name"] for row in connection.execute("PRAGMA table_info(questions)")]
+        self.assertIn("asked_at", question_columns)
+        self.assertIn("sequence", question_columns)
         mold_columns = [row["name"] for row in connection.execute("PRAGMA table_info(mold_versions)")]
         self.assertIn("answers", mold_columns)
         columns = [row["name"] for row in connection.execute("PRAGMA table_info(runs)")]
