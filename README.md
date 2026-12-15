@@ -2,6 +2,39 @@
 
 Git commit and branch rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Reachability
+
+The process listens on HTTP at `127.0.0.1` only. A TLS terminator on the same machine (Caddy, ngrok, or a cloud HTTPS proxy) is the public ingress. This process does not terminate TLS.
+
+`HARNESS_PUBLIC_BASE_URL` is the `https://` address you register. Product app ports bind to loopback as well. Callers use the public URL.
+
+```sh
+export HARNESS_PUBLIC_BASE_URL=https://your-host.example
+export HARNESS_REGISTRATION_SECRET_PATH=/path/to/secret
+./scripts/https-reach.sh 8080
+```
+
+The script requests `http://127.0.0.1:8080/health`. That route only reports that the process is up. A body of `ok` means the call reached this process.
+
+Point the terminator at `127.0.0.1:8080`. Two shapes that do that:
+
+```
+# Caddyfile
+your-host.example {
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+```sh
+ngrok http 127.0.0.1:8080
+```
+
+Use the `https://` URL the terminator prints as `HARNESS_PUBLIC_BASE_URL`. Once per environment, while the script is still running:
+
+```sh
+curl -fsS https://your-host.example/health
+```
+
 ## Architecture
 
 `harness/` is the factory. It holds the front door, the worker, the router, and the ledger.
