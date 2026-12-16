@@ -68,7 +68,7 @@ def set_status(world, ticket_id, line_id, status, deadline=None, clock=None):
         raise ValueError("status is not allowed")
     return invoke(
         world,
-        "helpdesk_set_status",
+        "helpdesk_set_ticket_status",
         {
             "ticket_id": ticket_id,
             "status": status,

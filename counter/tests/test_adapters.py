@@ -1,6 +1,7 @@
 """Help desk, payments, approvals, kinds, and order-field mapping."""
 
 import ast
+import re
 import unittest
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from counter import helpdesk, payments, teamchat
 from counter.helpdesk import DeadlineError
 from counter.pipeline import App, handle_schedule, map_order
 from counter.store import Store
-from counter.tests.support import Desk, StatusWorld
+from counter.tests.support import Desk, StatusWorld, check_call
 from counter.world import ToolError, WorldClient, WorldError
 from returns.decision import Decision
 from returns.render import render
@@ -56,23 +57,26 @@ class HelpDeskTest(unittest.TestCase):
         self.assertEqual(world.calls[1][1]["status"], "solved")
 
 
+CONTEXT = {"order_id": "O1", "customer": "cust-1", "reason": "R1, R5"}
+
+
 class PaymentsTest(unittest.TestCase):
     def test_the_same_ticket_line_and_action_pay_once(self):
         store = Store()
         world = Desk()
-        payments.refund(store, world, "T", "L", "172.00")
-        payments.refund(store, world, "T", "L", "172.00")
+        payments.refund(store, world, "T", "L", "172.00", CONTEXT)
+        payments.refund(store, world, "T", "L", "172.00", CONTEXT)
         self.assertEqual(len(store.effects), 1)
-        self.assertEqual(len(world.named("payments_refund")), 1)
+        self.assertEqual(len(world.named("payments_refund_line")), 1)
         self.assertEqual(world.calls[0][1]["idempotency_key"], "T:L:refund")
         self.assertEqual(world.calls[0][1]["amount"], 17200)
 
     def test_a_different_line_has_a_different_key(self):
         store = Store()
         world = Desk()
-        payments.refund(store, world, "T", "L1", "10.00")
-        payments.refund(store, world, "T", "L2", "10.00")
-        keys = [args["idempotency_key"] for args in world.named("payments_refund")]
+        payments.refund(store, world, "T", "L1", "10.00", CONTEXT)
+        payments.refund(store, world, "T", "L2", "10.00", CONTEXT)
+        keys = [args["idempotency_key"] for args in world.named("payments_refund_line")]
         self.assertEqual(keys, ["T:L1:refund", "T:L2:refund"])
         self.assertEqual(len(store.effects), 2)
 
@@ -85,32 +89,48 @@ class PaymentsTest(unittest.TestCase):
 
             def call(self, name, arguments):
                 self.calls.append((name, dict(arguments)))
-                return {"error": "above remaining"}
+                return {"refused": True, "error": "exceeds_remaining"}
 
         world = Refuse()
-        payments.refund(store, world, "T", "L", "172.00")
-        payments.refund(store, world, "T", "L", "180.00")
+        payments.refund(store, world, "T", "L", "172.00", CONTEXT)
+        payments.refund(store, world, "T", "L", "180.00", CONTEXT)
         self.assertEqual(len(world.calls), 1)
         self.assertEqual(world.calls[0][1]["idempotency_key"], "T:L:refund")
         self.assertEqual(len(store.effects), 1)
 
-    def test_refund_payload_has_amount_line_and_key_only(self):
+    def test_refund_payload_is_the_worlds_refund_line_operation(self):
         store = Store()
         world = Desk()
-        payments.refund(store, world, "T", "L1", "172.00")
-        payload = world.calls[0][1]
-        self.assertEqual(set(payload.keys()), {"amount", "line", "idempotency_key"})
+        payments.refund(store, world, "T", "L1", "172.00", CONTEXT)
+        name, payload = world.calls[0]
+        self.assertEqual(name, "payments_refund_line")
+        self.assertEqual(
+            set(payload.keys()), {"amount", "reason", "line_id", "order_id", "idempotency_key"}
+        )
+        self.assertEqual(payload["line_id"], "L1")
+        self.assertEqual(payload["order_id"], "O1")
+        self.assertEqual(payload["amount"], 17200)
         self.assertNotIn("method", payload)
         self.assertNotIn("payment_method", payload)
 
     def test_a_free_label_is_idempotent_and_is_not_a_charge(self):
         store = Store()
         world = Desk()
-        payments.label(store, world, "T", "L")
-        payments.label(store, world, "T", "L")
+        payments.label(store, world, "T", "L", CONTEXT, free=True)
+        payments.label(store, world, "T", "L", CONTEXT, free=True)
         self.assertEqual(len(world.named("payments_label")), 1)
         self.assertEqual(world.calls[0][1]["idempotency_key"], "T:L:label")
+        self.assertIs(world.calls[0][1]["free"], True)
         self.assertNotIn("amount", world.calls[0][1])
+
+    def test_credit_names_the_customer_and_is_never_cash(self):
+        store = Store()
+        world = Desk()
+        payments.credit(store, world, "T", "L", "82.00", CONTEXT)
+        name, payload = world.calls[0]
+        self.assertEqual(name, "payments_credit_line")
+        self.assertEqual(payload["customer"], "cust-1")
+        self.assertEqual(world.named("payments_refund_line"), [])
 
 
 class ApprovalAdapterTest(unittest.TestCase):
@@ -136,8 +156,9 @@ class ApprovalAdapterTest(unittest.TestCase):
             policy_version="1",
         )
         summary = render(decision)
-        first = teamchat.request_approval(store, world, "T", "L", decision.amount, summary, "1")
-        second = teamchat.request_approval(store, world, "T", "L", decision.amount, summary, "1")
+        context = {"order_id": "O1", "customer": "cust-1", "reason": "R1, R5, R10"}
+        first = teamchat.request_approval(store, world, "T", "L", decision.amount, summary, "1", context)
+        second = teamchat.request_approval(store, world, "T", "L", decision.amount, summary, "1", context)
         self.assertEqual(len(world.calls), 1)
         self.assertEqual(first["approval_id"], "ap-1")
         self.assertEqual(second["approval_id"], "ap-1")
@@ -145,8 +166,11 @@ class ApprovalAdapterTest(unittest.TestCase):
         self.assertEqual(sent["channel"], "refund-approvals")
         self.assertNotIn("#", sent["channel"])
         self.assertEqual(sent["amount"], 41200)
-        self.assertIn("R10", sent["summary"])
-        self.assertNotIn("refund everything", sent["summary"])
+        check_call("teamchat_request_approval", sent)
+        self.assertIn("R10", sent["reason"])
+        self.assertIn("T", sent["subject"])
+        self.assertNotIn("refund everything", sent["reason"])
+        self.assertEqual(first["context"]["order_id"], "O1")
         self.assertNotIn("teamchat_post", [name for name, _args in world.calls])
 
 
@@ -226,7 +250,7 @@ class BoundaryTest(unittest.TestCase):
         with self.assertRaises(WorldError):
             client.call_at("https://evil.example/mcp", "helpdesk_get_ticket", {})
         with self.assertRaises(WorldError):
-            client.call_at("https://example-payments.invalid/refund", "payments_refund", {})
+            client.call_at("https://example-payments.invalid/refund", "payments_refund_line", {})
         with self.assertRaises(WorldError):
             client.call_at("http://world.example/mcp", "helpdesk_get_ticket", {})
         self.assertEqual(called, [])
@@ -251,8 +275,8 @@ class BoundaryTest(unittest.TestCase):
     def test_ticket_text_stops_at_the_extractor(self):
         source = (ROOT / "counter" / "pipeline.py").read_text()
         self.assertIn("extract(", source)
-        tail = source.split("del customer_text", 1)[1]
-        self.assertNotIn("customer_text", tail)
+        after = source.split("decision = app.decider(facts, version)", 1)[1].split("\ndef ", 1)[0]
+        self.assertIsNone(re.search(r"\btext\b", after), "customer text reaches an action")
 
     def test_the_service_does_not_read_the_machine_clock(self):
         banned = ("date.today", "datetime.now", "time.time")

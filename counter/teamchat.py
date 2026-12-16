@@ -5,7 +5,9 @@ from counter.cents import to_cents
 CHANNEL = "refund-approvals"
 
 
-def request_approval(store, world, ticket_id, line_id, amount, summary, policy_version):
+def request_approval(store, world, ticket_id, line_id, amount, summary, policy_version, context=None):
+    """Ask in refund-approvals. The subject is the ticket; the reason names the clauses."""
+    context = context or {}
     key = "%s:%s:approval" % (ticket_id, line_id)
     prior = store.approval_by_key(key)
     if prior is not None:
@@ -14,7 +16,8 @@ def request_approval(store, world, ticket_id, line_id, amount, summary, policy_v
         "teamchat_request_approval",
         {
             "amount": to_cents(amount),
-            "summary": summary,
+            "reason": context.get("reason") or "refund above the approval limit (R10)",
+            "subject": "ticket %s" % ticket_id,
             "idempotency_key": key,
             "channel": CHANNEL,
         },
@@ -30,4 +33,5 @@ def request_approval(store, world, ticket_id, line_id, amount, summary, policy_v
         amount,
         summary,
         policy_version,
+        context=context,
     )

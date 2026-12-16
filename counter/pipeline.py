@@ -95,6 +95,7 @@ def handle_approval(app, body):
         return _result("handled", "already recorded", None)
     if event_id:
         link["event_id"] = event_id
+        app.store.save_approval(link)
     if link.get("done"):
         return _result("handled", "already recorded", None)
     if data.get("decision") != "approved":
@@ -128,14 +129,26 @@ def _ticket(app, body, payload, ticket_id):
     found = extract(text if isinstance(text, str) else "")
     order, line = _resolve_order(app, payload, found)
     count = _return_count(app, order)
-    facts, line = _facts(order, line, found, body["virtual_now"], count)
+    facts, line = _facts(order, line, found, body["virtual_now"], count, text)
     line_id = line.get("line_id") if line else "none"
     decision = app.decider(facts, version)
-    return _perform(app, ticket_id, line_id, decision, version, text)
+    context = {
+        "order_id": (order or {}).get("order_id") or payload.get("order_id") or "",
+        "customer": (order or {}).get("customer") or (order or {}).get("customer_email") or "",
+        "reason": ", ".join(decision.clauses) if getattr(decision, "clauses", None) else "returns policy",
+    }
+    return _perform(app, ticket_id, line_id, decision, version, context)
 
 
-def _perform(app, ticket_id, line_id, decision, version, customer_text):
-    del customer_text
+def _refused(app, ticket_id, line_id, result):
+    """The world refused a money call. Nothing moved, so nothing is promised; a person looks."""
+    code = payments.refusal_code(result)
+    helpdesk.note(app.world, ticket_id, line_id, "The payment was refused (%s). Please review." % code)
+    helpdesk.set_status(app.world, ticket_id, line_id, "with_person")
+    return _result("handled", "payment refused: %s" % code, None)
+
+
+def _perform(app, ticket_id, line_id, decision, version, context):
     kind = decision.kind
     if kind in ("refund", "credit") and app.store.effect(payments.key_for(ticket_id, line_id, kind)):
         reply = "This return is already complete under %s.\n%s" % (
@@ -168,7 +181,7 @@ def _perform(app, ticket_id, line_id, decision, version, customer_text):
         helpdesk.set_status(app.world, ticket_id, line_id, "waiting_on_customer")
         return _result("handled", "credit_offer", reply)
     if kind == "replacement":
-        return _replace(app, ticket_id, line_id, decision, version)
+        return _replace(app, ticket_id, line_id, decision, version, context)
     if decision.needs_approval:
         reply = render(decision)
         existing = app.store.approval_by_key("%s:%s:approval" % (ticket_id, line_id))
@@ -182,17 +195,22 @@ def _perform(app, ticket_id, line_id, decision, version, customer_text):
             decision.amount,
             reply,
             version,
+            context=context,
         )
         helpdesk.note(app.world, ticket_id, line_id, reply)
         return _result("deferred", "deferred", reply)
     if kind == "refund":
-        payments.refund(app.store, app.world, ticket_id, line_id, decision.amount)
+        result = payments.refund(app.store, app.world, ticket_id, line_id, decision.amount, context)
+        if payments.refused(result):
+            return _refused(app, ticket_id, line_id, result)
         reply = render(decision)
         helpdesk.reply(app.world, ticket_id, line_id, reply)
         helpdesk.set_status(app.world, ticket_id, line_id, "solved")
         return _result("handled", "refund", reply)
     if kind == "credit":
-        payments.credit(app.store, app.world, ticket_id, line_id, decision.amount)
+        result = payments.credit(app.store, app.world, ticket_id, line_id, decision.amount, context)
+        if payments.refused(result):
+            return _refused(app, ticket_id, line_id, result)
         reply = render(decision)
         helpdesk.reply(app.world, ticket_id, line_id, reply)
         helpdesk.set_status(app.world, ticket_id, line_id, "solved")
@@ -200,11 +218,13 @@ def _perform(app, ticket_id, line_id, decision, version, customer_text):
     return _result("rejected", "unknown kind", None)
 
 
-def _replace(app, ticket_id, line_id, decision, version):
-    result = payments.replacement(app.store, app.world, ticket_id, line_id)
+def _replace(app, ticket_id, line_id, decision, version, context):
+    result = payments.replacement(app.store, app.world, ticket_id, line_id, context)
     detail = result.get("detail", result)
     if payments.out_of_stock(detail):
-        payments.refund(app.store, app.world, ticket_id, line_id, decision.fallback_amount)
+        paid_back = payments.refund(app.store, app.world, ticket_id, line_id, decision.fallback_amount, context)
+        if payments.refused(paid_back):
+            return _refused(app, ticket_id, line_id, paid_back)
         paid = app.decider(
             {
                 "identified": True,
@@ -221,8 +241,10 @@ def _replace(app, ticket_id, line_id, decision, version):
         helpdesk.reply(app.world, ticket_id, line_id, reply)
         helpdesk.set_status(app.world, ticket_id, line_id, "solved")
         return _result("handled", "refund", reply)
+    if payments.refused(result):
+        return _refused(app, ticket_id, line_id, result)
     app.store.set_pending(ticket_id, line_id, decision.fallback_amount)
-    payments.label(app.store, app.world, ticket_id, line_id)
+    payments.label(app.store, app.world, ticket_id, line_id, context, free=True)
     reply = render(decision)
     helpdesk.reply(app.world, ticket_id, line_id, reply)
     return _result("handled", "replacement", reply)
@@ -231,16 +253,22 @@ def _replace(app, ticket_id, line_id, decision, version):
 def _pay_approval(app, link):
     if link.get("done"):
         return _result("handled", "already recorded", None)
-    payments.refund(
+    result = payments.refund(
         app.store,
         app.world,
         link["ticket_id"],
         link["line_id"],
         link["amount"],
+        link.get("context") or {},
     )
+    if payments.refused(result):
+        link["done"] = True
+        app.store.save_approval(link)
+        return _refused(app, link["ticket_id"], link["line_id"], result)
     helpdesk.reply(app.world, link["ticket_id"], link["line_id"], link["summary"])
     helpdesk.set_status(app.world, link["ticket_id"], link["line_id"], "solved")
     link["done"] = True
+    app.store.save_approval(link)
     return _result("handled", "refund", link["summary"])
 
 
@@ -251,6 +279,7 @@ def _reject_approval(app, link):
     helpdesk.reply(app.world, link["ticket_id"], link["line_id"], reply)
     helpdesk.set_status(app.world, link["ticket_id"], link["line_id"], "with_person")
     link["done"] = True
+    app.store.save_approval(link)
     return _result("handled", "rejected", reply)
 
 
@@ -262,8 +291,10 @@ def _resolve_order(app, payload, found):
         return mapped, _pick_line(mapped)
     email = found.get("email")
     if email:
-        loaded = app.world.call("payments_find_orders", {"email": email})
+        loaded = app.world.call("payments_find_orders", {"query": email})
         order = _first_order(loaded)
+        if isinstance(order, str):
+            order = _unwrap_order(app.world.call("payments_get_order", {"order_id": order}))
         if order is None:
             return None, None
         mapped = map_order(order)
@@ -317,12 +348,13 @@ def _map_line(raw):
     paid = raw.get("paid")
     if paid is None:
         paid = raw.get("price_paid") or 0
-    parts = raw.get("kit_parts")
+    parts = raw.get("parts") if raw.get("parts") else raw.get("kit_parts")
     kit = None
     if parts:
         mapped = []
         for part in parts:
             mapped.append({
+                "name": part.get("part") or part.get("name") or "",
                 "list_price": from_cents(part.get("list_price") or 0),
                 "returned": part.get("returned", True) is not False,
             })
@@ -345,7 +377,7 @@ def _map_line(raw):
     }
 
 
-def _facts(order, line, found, virtual_now, count):
+def _facts(order, line, found, virtual_now, count, text=""):
     facts = {}
     facts.update(found)
     facts["virtual_now"] = virtual_now
@@ -365,10 +397,25 @@ def _facts(order, line, found, virtual_now, count):
     if line.get("final_sale"):
         facts["final_sale"] = True
     if line.get("kit"):
-        facts["kit"] = line["kit"]
+        facts["kit"] = _returned_parts(line["kit"], text)
     else:
         facts["price_paid"] = line["paid"]
     return facts, line
+
+
+def _returned_parts(kit, text):
+    """The customer names the parts coming back. A part not named stays with them."""
+    lowered = (text or "").lower()
+    parts = kit.get("parts") or []
+    named = [part for part in parts if part.get("name") and part["name"].lower() in lowered]
+    if not named or len(named) == len(parts):
+        return kit
+    marked = []
+    for part in parts:
+        copy = dict(part)
+        copy["returned"] = part in named
+        marked.append(copy)
+    return {"kit_price": kit["kit_price"], "parts": marked}
 
 
 def _pick_line(mapped):
@@ -391,10 +438,15 @@ def _unwrap_order(loaded):
 
 
 def _first_order(loaded):
+    """An order object, or an order id to load. The world lists ids for a customer or email."""
     if isinstance(loaded, dict):
-        rows = loaded.get("orders")
-        if isinstance(rows, list) and rows:
-            return rows[0]
+        for name in ("orders", "order_ids", "ids", "results"):
+            rows = loaded.get(name)
+            if isinstance(rows, list) and rows:
+                first = rows[0]
+                if isinstance(first, dict) and "lines" not in first and first.get("order_id"):
+                    return first["order_id"]
+                return first
         if "lines" in loaded:
             return loaded
     if isinstance(loaded, list) and loaded:

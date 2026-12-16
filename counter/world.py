@@ -5,6 +5,7 @@ before any transport runs.
 """
 
 import json
+import threading
 from urllib.parse import urlsplit
 
 try:
@@ -53,37 +54,155 @@ def assert_same_host(url, allowed):
         raise WorldError("host is not WORLD_MCP_URL")
 
 
+PROTOCOL_VERSION = "2025-06-18"
+_SESSIONS = {}
+_LOCK = threading.Lock()
+
+
+class _Session(object):
+    """One MCP Streamable HTTP session: initialize once, then tools/call."""
+
+    def __init__(self, url, token):
+        self.url = url
+        self.token = token
+        self.session_id = None
+        self.ready = False
+        self.rpc_id = 0
+        self.lock = threading.Lock()
+
+    def post(self, message, timeout=30):
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+            "MCP-Protocol-Version": PROTOCOL_VERSION,
+            "Authorization": "Bearer " + (self.token or ""),
+        }
+        if self.session_id:
+            headers["Mcp-Session-Id"] = self.session_id
+        request = Request(self.url, data=json.dumps(message).encode("utf-8"), headers=headers)
+        try:
+            response = urlopen(request, timeout=timeout)
+            status = response.getcode()
+            raw = response.read()
+            content_type = response.headers.get("Content-Type", "") or ""
+            session_id = response.headers.get("Mcp-Session-Id")
+        except HTTPError as exc:
+            status = exc.code
+            raw = b""
+            content_type = ""
+            session_id = None
+        if session_id:
+            self.session_id = session_id
+        if status == 503:
+            raise ToolError(503, "unavailable")
+        if status >= 400:
+            raise ToolError(status, "world call failed")
+        return decode(raw, content_type)
+
+    def ensure(self):
+        with self.lock:
+            if self.ready:
+                return
+            self.rpc_id += 1
+            self.post({
+                "jsonrpc": "2.0",
+                "id": self.rpc_id,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {},
+                    "clientInfo": {"name": "app", "version": "1"},
+                },
+            })
+            self.post({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            self.ready = True
+
+    def call(self, name, arguments):
+        self.ensure()
+        with self.lock:
+            self.rpc_id += 1
+            rpc_id = self.rpc_id
+        return self.post({
+            "jsonrpc": "2.0",
+            "id": rpc_id,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments},
+        })
+
+
+def decode(raw, content_type):
+    """A JSON body, or the last data line of an event stream."""
+    if not raw:
+        return None
+    text = raw.decode("utf-8")
+    stripped = text.lstrip()
+    if "text/event-stream" in content_type or stripped.startswith(("data:", "event:")):
+        chunks = [line[5:].strip() for line in text.splitlines() if line.startswith("data:")]
+        for chunk in reversed(chunks):
+            if chunk and chunk != "[DONE]":
+                return json.loads(chunk)
+        return None
+    return json.loads(text)
+
+
+def tool_value(result):
+    """structuredContent, else the first text part parsed as JSON."""
+    if not isinstance(result, dict):
+        return result
+    structured = result.get("structuredContent")
+    if isinstance(structured, dict):
+        return structured
+    content = result.get("content")
+    if isinstance(content, list):
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "text":
+                text = part.get("text") or ""
+                if text.strip() == "":
+                    return None
+                try:
+                    return json.loads(text)
+                except ValueError:
+                    return {"text": text}
+    return result
+
+
+def _session(url, token):
+    with _LOCK:
+        found = _SESSIONS.get((url, token))
+        if found is None:
+            found = _Session(url, token)
+            _SESSIONS[(url, token)] = found
+        return found
+
+
 def mcp_transport(url, token, name, arguments):
-    """JSON-RPC tools/call. The app token is the only credential attached."""
-    payload = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": name, "arguments": arguments},
-    }
-    data = json.dumps(payload).encode("utf-8")
-    header = "Bearer " + token
-    request = Request(url, data=data, headers={
-        "Content-Type": "application/json",
-        "Authorization": header,
-    })
+    """MCP tools/call over Streamable HTTP. The app token is the only credential."""
+    session = _session(url, token)
     try:
-        response = urlopen(request, timeout=30)
-        status = response.getcode()
-        raw = response.read()
-    except HTTPError as exc:
-        status = exc.code
-        raw = exc.read()
-    if status == 503:
-        raise ToolError(503, "unavailable")
-    if status >= 400:
-        raise ToolError(status, "world call failed")
-    parsed = json.loads(raw.decode("utf-8"))
+        parsed = session.call(name, arguments)
+    except ToolError as exc:
+        if exc.status != 404:
+            raise
+        with _LOCK:
+            _SESSIONS.pop((url, token), None)
+        parsed = _session(url, token).call(name, arguments)
     if not isinstance(parsed, dict):
         raise ToolError(502, "world call failed")
     if parsed.get("error"):
         raise ToolError(400, "world call failed")
     result = parsed.get("result")
     if isinstance(result, dict) and result.get("isError"):
-        raise ToolError(400, "world call failed")
-    return result
+        return refusal(tool_value(result))
+    return tool_value(result)
+
+
+def refusal(value):
+    """A tool that said no. 503-style codes raise; a business refusal is data."""
+    code = None
+    message = ""
+    if isinstance(value, dict):
+        code = value.get("code") or value.get("error")
+        message = value.get("message") or value.get("text") or ""
+    if code in ("unavailable", "service_unavailable", "http_503"):
+        raise ToolError(503, "unavailable")
+    return {"refused": True, "error": code or "refused", "message": message}
