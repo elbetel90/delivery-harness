@@ -151,15 +151,41 @@ def tool_result(result):
         raise WorldToolError(_text_code(text))
     structured = result.get("structuredContent")
     if isinstance(structured, dict):
-        return structured
+        return unwrap(structured)
     if text is None:
         return result
     if text.strip() == "":
         return None
     try:
-        return json.loads(text)
+        parsed = json.loads(text)
     except ValueError:
         return {"text": text}
+    return unwrap(parsed)
+
+
+_ENVELOPE = {"ok", "data", "error", "grade"}
+
+
+def unwrap(value):
+    """The real factory tools answer {"ok", "data", "error", "grade"}: return data.
+
+    ok false raises the error's code. Service results such as
+    {"ok": true, "reply_no": 1} have no data key and pass through.
+    """
+    if isinstance(value, dict) and isinstance(value.get("error"), str) and value.get("ok") is not True \
+            and isinstance(value.get("status"), int) and value["status"] >= 400:
+        # A refusal or outage printed as an ordinary result: {"error": code, "status": n}.
+        raise WorldToolError(value["error"][:64], value["status"])
+    if not isinstance(value, dict) or "data" not in value or "ok" not in value:
+        return value
+    if not set(value) <= _ENVELOPE:
+        return value
+    if value.get("ok") is False:
+        error = value.get("error")
+        if isinstance(error, dict):
+            error = error.get("code") or error.get("message")
+        raise WorldToolError(str(error or "tool_error")[:64])
+    return value.get("data")
 
 
 def _first_text(result):

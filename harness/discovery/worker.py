@@ -50,13 +50,22 @@ def run_discover(connection, order_id, client, planner=None, defaults=None, serv
         for item in batch:
             if len(asked) >= CAP:
                 break
-            ask(
-                client,
-                connection,
-                order_id,
-                item["persona_id"],
-                item["question"],
-            )
+            try:
+                ask(
+                    client,
+                    connection,
+                    order_id,
+                    item["persona_id"],
+                    item["question"],
+                )
+            except Exception as exc:
+                # One refused question does not end discovery; a cap does.
+                connection.rollback()
+                print("ask failed persona=%s error=%s" % (item["persona_id"], str(exc)[:80]), flush=True)
+                asked.append(item)
+                if "cap" in str(exc).lower() or "limit" in str(exc).lower():
+                    break
+                continue
             connection.commit()
             asked.append(item)
         if step.get("enough"):

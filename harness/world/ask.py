@@ -3,6 +3,8 @@
 Question text is stored as the grading record. It is not a system prompt.
 """
 
+import json
+
 from harness.questions import count, record
 
 LIMIT = 500
@@ -32,8 +34,26 @@ def ask(client, connection, order_id, persona_id, question):
 
 
 def _answer(result):
+    """The person's reply. The real shape is not yet seen, so common keys are read
+    and anything else is kept as JSON rather than lost."""
     if isinstance(result, str):
         return result
-    if isinstance(result, dict) and isinstance(result.get("answer"), str):
-        return result["answer"]
-    raise AskRefused("ask_person answer must be a string")
+    if isinstance(result, dict):
+        for key in ("answer", "reply", "text", "message", "content", "response"):
+            value = result.get(key)
+            if isinstance(value, str) and value.strip():
+                return value
+            if isinstance(value, dict):
+                nested = _answer_or_none(value)
+                if nested:
+                    return nested
+    if result is None:
+        raise AskRefused("ask_person returned nothing")
+    return json.dumps(result, sort_keys=True)
+
+
+def _answer_or_none(value):
+    try:
+        return _answer(value)
+    except AskRefused:
+        return None
