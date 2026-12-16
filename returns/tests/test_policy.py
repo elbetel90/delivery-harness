@@ -449,6 +449,22 @@ class HolidayTest(unittest.TestCase):
         self.assertEqual(result.amount, money("150.00"))
         self.assertFalse(result.needs_approval)
 
+    def test_the_same_order_differs_between_version_one_and_holiday(self):
+        current = decide(facts(price_paid="180.00"))
+        self.assertEqual(current.amount, money("172.00"))
+        self.assertFalse(current.needs_approval)
+        holiday = decide(facts(price_paid="180.00"), policy_version="holiday")
+        self.assertEqual(holiday.kind, "refund")
+        self.assertEqual(holiday.amount, money("172.00"))
+        self.assertTrue(holiday.needs_approval)
+        self.assertNotEqual(holiday.amount, money("189.20"))
+        offer = decide(
+            facts(price_paid="160.00", delivered_on="2026-10-20"),
+            policy_version="holiday",
+        )
+        self.assertEqual(offer.kind, "credit_offer")
+        self.assertEqual(offer.amount, money("167.20"))
+
 
 class ReplyTest(unittest.TestCase):
     def test_e2_names_the_rules_and_the_signature(self):

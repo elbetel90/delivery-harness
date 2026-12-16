@@ -6,6 +6,7 @@ A non-zero outcome stops the sequence and marks the order failed.
 
 from decimal import Decimal
 
+from harness.change.kill import is_killed
 from harness.ledger import FAILED_BEFORE_COMMIT, append
 from harness.orders import transition
 
@@ -23,6 +24,10 @@ def run_build(connection, order_id, adapter, stages=None, issue_host=None):
     for stage in names:
         if not isinstance(stage, str) or stage.strip() == "":
             raise ValueError("stage must be a name")
+        if is_killed(connection, order["run_id"]):
+            transition(order_id, "failed", stage, "kill switch", connection)
+            connection.commit()
+            return {"state": "failed", "stopped": stage}
         connection.execute(
             "UPDATE orders SET stage = ? WHERE order_id = ?",
             (stage, order_id),
