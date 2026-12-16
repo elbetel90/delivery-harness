@@ -224,10 +224,40 @@ def unwrap(value):
         if value.get("ok") is False or (value.get("ok") is not True and value.get("error")):
             return refusal(_error_fields(value.get("error")))
         data = value.get("data")
-        return data if data is not None else {}
+        return unwrap_call(data if data is not None else {})
+    value = unwrap_call(value)
     if _is_error_body(value):
         return refusal(value)
     return value
+
+
+CALL_KEYS = frozenset(("status", "replayed", "response", "tool"))
+
+
+def is_call_record(value):
+    """Inside the envelope the real world puts a call record (Halden run 3, 16 Dec):
+    {"status": "ok" | "error", "replayed": bool, "tool": name, "response": result}."""
+    return (
+        isinstance(value, dict)
+        and "response" in value
+        and "status" in value
+        and set(value) <= CALL_KEYS
+    )
+
+
+def unwrap_call(value):
+    """The result from a call record. status "error" is a refusal, even though the
+    envelope said ok true: {"status": "error", "response": {"error": "order_unknown"}}.
+    An outage (service_unavailable, or a 5xx status) raises a 503 ToolError."""
+    if not is_call_record(value):
+        return value
+    response = value.get("response")
+    if str(value.get("status")).lower() == "ok":
+        return response if response is not None else {}
+    fields = dict(response) if isinstance(response, dict) else {"error": str(response or "refused")}
+    if not fields.get("error") and not fields.get("code"):
+        fields["error"] = "refused"
+    return refusal(fields)
 
 
 def _error_fields(error):

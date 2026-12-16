@@ -28,28 +28,33 @@ OPERATIONS = {
 }
 
 
-def envelope(data):
-    """Every result the real world returns to the app (Halden run 2, 16 Dec):
-    {"ok": true, "data": <the result>, "error": null, "grade": null}."""
-    return {"ok": True, "data": data, "error": None, "grade": None}
+def envelope(data, tool="", status="ok"):
+    """Every result the real world returns to the app (Halden run 3, 16 Dec): an
+    envelope around a call record around the result.
+
+    {"ok": true, "error": null, "grade": null,
+     "data": {"status": "ok", "replayed": false, "tool": <name>, "response": <result>}}
+    """
+    return {"ok": True, "error": None, "grade": None,
+            "data": {"status": status, "replayed": False, "tool": tool, "response": data}}
 
 
-def refused(code, message=""):
-    """A refusal as the real world wraps it."""
-    return {"ok": False, "data": None, "grade": None, "error": {"code": code, "message": message}}
+def refused(code, tool=""):
+    """A refusal as the real world sends it: the envelope still says ok true; only
+    data.status "error" and response.error say the call did nothing."""
+    return envelope({"error": code}, tool, status="error")
 
 
-def outage():
-    """A help-desk 503 as an ordinary result, wrapped like every other result."""
-    return {"ok": False, "data": None, "grade": None,
-            "error": {"code": "service_unavailable", "message": "try again", "status": 503}}
+def outage(tool=""):
+    """A help-desk 503, in the same form as every other failure."""
+    return envelope({"error": "service_unavailable"}, tool, status="error")
 
 
-def _wrapped(value):
+def _wrapped(value, tool=""):
     if isinstance(value, dict) and "ok" in value and set(value) <= {"ok", "data", "error", "grade"} \
             and ("data" in value or "error" in value):
         return value
-    return envelope(value)
+    return envelope(value, tool)
 
 
 def check_call(name, arguments):
@@ -78,7 +83,7 @@ class Desk(object):
         """Answers in the real world's envelope, so the app must read "data"."""
         check_call(name, arguments)
         self.calls.append((name, dict(arguments)))
-        return _wrapped(self._answer(name))
+        return _wrapped(self._answer(name), name)
 
     def _answer(self, name):
         if name == "helpdesk_get_ticket":
