@@ -6,12 +6,15 @@ stop flag between claims. The MCP server does not start it.
 
 import sys
 
+from harness.change.kill import is_killed
 from harness.front_door.queue import claim
 from harness.migrate import apply, connect
 from harness.orders import transition
 
+_STAGE_JOBS = ("build", "change")
 
-def run(database, worker_id, stop, claimed, poll=0.01):
+
+def run(database, worker_id, stop, claimed, poll=0.01, stage_runner=None):
     connection = connect(database)
     apply(connection)
     while not stop.is_set():
@@ -21,8 +24,23 @@ def run(database, worker_id, stop, claimed, poll=0.01):
             if job["job_type"] == "discover":
                 transition(job["order_id"], "discovering", "discover", None, connection)
                 connection.commit()
+            elif job["job_type"] in _STAGE_JOBS:
+                _stage(connection, job, stage_runner)
         stop.wait(poll)
     connection.close()
+
+
+def _stage(connection, job, stage_runner):
+    """A killed run does not call the coding harness. Money is left as it is."""
+    row = connection.execute(
+        "SELECT run_id FROM orders WHERE order_id = ?",
+        (job["order_id"],),
+    ).fetchone()
+    run_id = row["run_id"] if row is not None else None
+    if is_killed(connection, run_id):
+        return
+    if stage_runner is not None:
+        stage_runner(job)
 
 
 def main(argv):
