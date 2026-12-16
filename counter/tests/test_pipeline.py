@@ -152,8 +152,13 @@ class ExampleTest(unittest.TestCase):
         desk.replacement = {"out_of_stock": True}
         result = run(app, "ticket.created", {"ticket_id": "T1", "order_id": "o1"}, "2026-12-11")
         self.assertEqual(result["status"], "handled")
-        self.assertEqual(desk.named("payments_refund")[0]["amount"], 5195)
-        self.assertNotEqual(desk.named("payments_refund")[0]["amount"], 4395)
+        refunds = desk.named("payments_refund")
+        # R3 + R5: the item and the original shipping, $51.95 in all, with no label fee.
+        # Shipping is its own SHIP line in the world and a line never takes more than
+        # it has left, so the item line gets 4500 and the SHIP line 695.
+        self.assertEqual(sum(item["amount"] for item in refunds), 5195)
+        self.assertEqual({item["line_id"]: item["amount"] for item in refunds}, {"L1": 4500, "SHIP": 695})
+        self.assertEqual(len({item["idempotency_key"] for item in refunds}), len(refunds))
         self.assertEqual(desk.named("payments_label"), [])
         self.assertIsNone(app.store.pending_amount("T1", "L1"))
 

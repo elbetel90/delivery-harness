@@ -5,7 +5,7 @@ A 4xx is not retried. Status values are only the three the guide names.
 
 import time
 
-from counter.world import ToolError
+from counter.world import ToolError, unwrap
 
 ALLOWED_STATUS = ("waiting_on_customer", "with_person", "solved")
 MAX_ATTEMPTS = 4
@@ -88,7 +88,7 @@ def invoke(world, name, arguments, deadline=None, clock=None):
             raise DeadlineError("deadline missed")
         attempt += 1
         try:
-            return world.call(name, arguments)
+            return unwrap(world.call(name, arguments))
         except ToolError as exc:
             if exc.status != 503 or attempt >= MAX_ATTEMPTS:
                 raise

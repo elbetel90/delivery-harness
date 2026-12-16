@@ -7,6 +7,7 @@ its key and is not sent again.
 """
 
 from counter.cents import to_cents
+from counter.world import unwrap
 
 ACTIONS = ("refund", "credit", "exchange", "replacement", "label")
 REFUND = "payments_refund"
@@ -101,5 +102,5 @@ def _call(store, world, tool, ticket_id, line_id, action, context, extra):
     }
     payload.update(extra)
     cents = extra.get("amount", 0)
-    result = world.call(tool, payload)
+    result = unwrap(world.call(tool, payload))
     return store.add_effect(key, cents, action, result)

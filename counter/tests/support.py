@@ -28,6 +28,30 @@ OPERATIONS = {
 }
 
 
+def envelope(data):
+    """Every result the real world returns to the app (Halden run 2, 16 Dec):
+    {"ok": true, "data": <the result>, "error": null, "grade": null}."""
+    return {"ok": True, "data": data, "error": None, "grade": None}
+
+
+def refused(code, message=""):
+    """A refusal as the real world wraps it."""
+    return {"ok": False, "data": None, "grade": None, "error": {"code": code, "message": message}}
+
+
+def outage():
+    """A help-desk 503 as an ordinary result, wrapped like every other result."""
+    return {"ok": False, "data": None, "grade": None,
+            "error": {"code": "service_unavailable", "message": "try again", "status": 503}}
+
+
+def _wrapped(value):
+    if isinstance(value, dict) and "ok" in value and set(value) <= {"ok", "data", "error", "grade"} \
+            and ("data" in value or "error" in value):
+        return value
+    return envelope(value)
+
+
 def check_call(name, arguments):
     """Fail the test on a call the Halden world would refuse."""
     if name not in OPERATIONS:
@@ -51,8 +75,12 @@ class Desk(object):
         self.calls = []
 
     def call(self, name, arguments):
+        """Answers in the real world's envelope, so the app must read "data"."""
         check_call(name, arguments)
         self.calls.append((name, dict(arguments)))
+        return _wrapped(self._answer(name))
+
+    def _answer(self, name):
         if name == "helpdesk_get_ticket":
             return self.ticket
         if name == "payments_get_order":
@@ -82,7 +110,7 @@ class StatusWorld(object):
         status = self.statuses.pop(0) if self.statuses else 200
         if status >= 400:
             raise ToolError(status, "unavailable" if status == 503 else "refused")
-        return self.body
+        return _wrapped(self.body)
 
 
 def order(paid, **overrides):

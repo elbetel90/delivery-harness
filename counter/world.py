@@ -191,16 +191,58 @@ def mcp_transport(url, token, name, arguments):
     if parsed.get("error"):
         raise ToolError(400, "world call failed")
     result = parsed.get("result")
-    if isinstance(result, dict) and result.get("isError"):
-        value = refusal(tool_value(result))
-    else:
-        value = tool_value(result)
-        if _is_error_body(value):
-            # The real world answers a failure as an ordinary result:
-            # {"error": "service_unavailable", "status": 503}.
-            value = refusal(value)
-    log_shape(name, value)
+    raw = tool_value(result)
+    log_shape(name, raw)
+    value = unwrap(raw)
+    if isinstance(result, dict) and result.get("isError") and not _is_refusal(value):
+        value = refusal(value)
     return value
+
+
+ENVELOPE_KEYS = frozenset(("ok", "data", "error", "grade"))
+
+
+def is_envelope(value):
+    """The real world wraps every result: {"ok", "data", "error", "grade"}."""
+    return (
+        isinstance(value, dict)
+        and "ok" in value
+        and ("data" in value or "error" in value)
+        and set(value) <= ENVELOPE_KEYS
+    )
+
+
+def unwrap(value):
+    """What a world call answered, with the envelope taken off.
+
+    {"ok": true, "data": X} is X. {"ok": false, "error": ...} is a refusal, or a
+    503 ToolError when the error is an outage. A bare failure body,
+    {"error": "service_unavailable", "status": 503}, is read the same way. Any
+    other value is returned unchanged, so calling this twice is harmless.
+    """
+    if is_envelope(value):
+        if value.get("ok") is False or (value.get("ok") is not True and value.get("error")):
+            return refusal(_error_fields(value.get("error")))
+        data = value.get("data")
+        return data if data is not None else {}
+    if _is_error_body(value):
+        return refusal(value)
+    return value
+
+
+def _error_fields(error):
+    if isinstance(error, dict):
+        fields = dict(error)
+        if not fields.get("code") and isinstance(fields.get("error"), str):
+            fields["code"] = fields["error"]
+        return fields
+    if isinstance(error, str):
+        return {"code": error}
+    return {"code": "refused"}
+
+
+def _is_refusal(value):
+    return isinstance(value, dict) and value.get("refused") is True
 
 
 def _is_error_body(value):
@@ -230,8 +272,13 @@ def refusal(value):
     message = ""
     if isinstance(value, dict):
         code = value.get("code") or value.get("error")
+        if isinstance(code, dict):
+            value = _error_fields(code)
+            code = value.get("code")
         message = value.get("message") or value.get("text") or ""
     status = value.get("status") if isinstance(value, dict) else None
-    if code in ("unavailable", "service_unavailable", "http_503") or (isinstance(status, int) and status >= 500):
+    if isinstance(status, str) and status.isdigit():
+        status = int(status)
+    if code in ("unavailable", "service_unavailable", "http_503", "timeout", "internal_error") or (isinstance(status, int) and status >= 500):
         raise ToolError(503, "unavailable")
     return {"refused": True, "error": code or "refused", "message": message}
