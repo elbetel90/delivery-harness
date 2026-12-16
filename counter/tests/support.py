@@ -4,6 +4,42 @@ from counter.kinds import route
 from counter.world import ToolError
 
 
+# The Halden world's operations and the arguments each one requires, as the
+# world viewer lists them. A call to any other name, or without one of these
+# arguments, is a mistake the real world refuses.
+OPERATIONS = {
+    "helpdesk_get_ticket": ("ticket_id",),
+    "helpdesk_reply": ("text", "ticket_id", "idempotency_key"),
+    "helpdesk_note": ("text", "ticket_id", "idempotency_key"),
+    "helpdesk_set_ticket_status": ("status", "ticket_id", "idempotency_key"),
+    "helpdesk_customer_returns": ("days", "customer"),
+    "payments_get_order": ("order_id",),
+    "payments_find_orders": ("query",),
+    "payments_refund_line": ("amount", "reason", "line_id", "order_id", "idempotency_key"),
+    "payments_credit_line": ("amount", "reason", "line_id", "customer", "order_id", "idempotency_key"),
+    "payments_exchange": ("sku", "line_id", "order_id", "idempotency_key"),
+    "payments_replacement": ("line_id", "order_id", "idempotency_key"),
+    "payments_label": ("free", "line_id", "order_id", "idempotency_key"),
+    "teamchat_post": ("text", "channel", "idempotency_key"),
+    "teamchat_get_approval": ("approval_id",),
+    "teamchat_request_approval": ("amount", "reason", "channel", "subject", "idempotency_key"),
+    "policy_list": (),
+    "policy_read": ("page_id",),
+}
+
+
+def check_call(name, arguments):
+    """Fail the test on a call the Halden world would refuse."""
+    if name not in OPERATIONS:
+        raise AssertionError("the world has no operation named %s" % name)
+    missing = [field for field in OPERATIONS[name] if arguments.get(field) in (None, "")]
+    if missing:
+        raise AssertionError("%s is missing %s" % (name, ", ".join(missing)))
+    extra = [field for field in arguments if field not in OPERATIONS[name]]
+    if extra:
+        raise AssertionError("%s does not take %s" % (name, ", ".join(extra)))
+
+
 class Desk(object):
     """Records every tool call and answers from the fixture it was given."""
 
@@ -15,13 +51,14 @@ class Desk(object):
         self.calls = []
 
     def call(self, name, arguments):
+        check_call(name, arguments)
         self.calls.append((name, dict(arguments)))
         if name == "helpdesk_get_ticket":
             return self.ticket
         if name == "payments_get_order":
             return self.order
         if name == "payments_find_orders":
-            return {"orders": []}
+            return {"order_ids": []}
         if name == "helpdesk_customer_returns":
             return {"count": self.returns}
         if name == "payments_replacement":
@@ -55,6 +92,7 @@ def order(paid, **overrides):
         "paid": paid,
         "list_price": overrides.get("list_price", paid),
         "kit_parts": overrides.get("kit_parts"),
+        "parts": overrides.get("parts"),
         "final_sale": overrides.get("final_sale", False),
         "refunded": overrides.get("refunded", 0),
         "remaining": overrides.get("remaining", paid),
@@ -88,8 +126,8 @@ def run(app, kind, payload, virtual_now="2026-12-14", request_id="r1"):
 
 def money_names(desk):
     tools = (
-        "payments_refund",
-        "payments_credit",
+        "payments_refund_line",
+        "payments_credit_line",
         "payments_exchange",
         "payments_replacement",
         "payments_label",

@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import unittest
 
@@ -22,6 +23,7 @@ class MigrationTest(unittest.TestCase):
                 "009_delivery_model_cost.sql",
                 "010_gate_results.sql",
                 "011_release_process.sql",
+            "012_relay_messages.sql",
             ],
         )
         delivery_columns = [
@@ -97,3 +99,20 @@ class MigrationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConcurrentApplyTest(unittest.TestCase):
+    def test_two_processes_on_a_fresh_file_both_succeed(self):
+        import subprocess
+        import sys
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as folder:
+            database = os.path.join(folder, "fresh.sqlite")
+            code = "import sys; from harness.migrate import apply, connect; apply(connect(sys.argv[1]))"
+            children = [
+                subprocess.Popen([sys.executable, "-c", code, database], stderr=subprocess.PIPE)
+                for _index in range(4)
+            ]
+            errors = [child.communicate()[1].decode() for child in children]
+            self.assertEqual([child.returncode for child in children], [0, 0, 0, 0], errors)

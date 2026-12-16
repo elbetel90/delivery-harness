@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -61,8 +62,9 @@ def _building(connection, token="factory-token-value"):
     connection.execute(
         "INSERT INTO mold_versions ("
         "product_id, version, rules, services, success_measures, decisions, answers"
-        ") VALUES ('product-1', '1', ?, 'services', 'success', '[]', '[]')",
-        (rules,),
+        ") VALUES ('product-1', '1', ?, 'services', 'success', '[]', ?)",
+        (rules, json.dumps([{"persona": "ivy", "question": "Window?",
+                             "answer": "Thirty days, and " + token}])),
     )
 
 
@@ -264,6 +266,45 @@ class AdapterTest(unittest.TestCase):
         finally:
             connection.close()
             os.unlink(path)
+
+    def test_a_grandchild_holding_the_pipes_does_not_outlive_the_timeout(self):
+        connection, path = _database()
+        checkout = Path(tempfile.mkdtemp())
+        script = checkout / "spawn.py"
+        script.write_text(
+            "import subprocess, sys, time\n"
+            "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+            "time.sleep(60)\n"
+        )
+        environ = {
+            "PATH": os.environ.get("PATH", ""),
+            "HARNESS_BUILD_CMD": "%s %s" % (sys.executable, script),
+        }
+        started = time.time()
+        try:
+            _building(connection)
+            with self.assertRaises(StageTimeout):
+                execute_stage(connection, "product-1", "implement", checkout, environ, timeout=0.5)
+        finally:
+            connection.close()
+            os.unlink(path)
+        self.assertLess(time.time() - started, 15)
+
+    def test_a_child_that_reads_stdin_gets_end_of_file(self):
+        connection, path = _database()
+        checkout = Path(tempfile.mkdtemp())
+        environ = {
+            "PATH": os.environ.get("PATH", ""),
+            "HARNESS_BUILD_CMD": "%s -c 'import sys; sys.stdin.read()'" % sys.executable,
+        }
+        started = time.time()
+        try:
+            _building(connection)
+            execute_stage(connection, "product-1", "implement", checkout, environ, timeout=10)
+        finally:
+            connection.close()
+            os.unlink(path)
+        self.assertLess(time.time() - started, 5)
 
     def test_pi_trusts_the_applied_trial_line(self):
         connection, path = _database()
@@ -541,6 +582,12 @@ class CommitTrailerTest(unittest.TestCase):
             check=True,
         ).stdout
         self.assertEqual(before, after)
+
+    def test_an_empty_stage_says_nothing_to_commit(self):
+        repo = self._repo()
+        with self.assertRaises(CommitRejected) as caught:
+            stage_commit(repo, "record plan", "4", "run-1")
+        self.assertIn("nothing", str(caught.exception))
 
     def test_both_trailers_appear_in_git_log(self):
         repo = self._repo()

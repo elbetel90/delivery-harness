@@ -40,7 +40,7 @@ def extract(text):
         lowered, "burned", "burn", "injury", "injured", "hurt", "bleeding"
     )
     facts["legal_threat"] = _has(lowered, "sue", "lawyer", "attorney", "legal action")
-    facts["changed_mind"] = _has(lowered, "changed mind", "change my mind")
+    facts["changed_mind"] = _has(lowered, "changed mind", "change my mind", "changed my mind")
     order = _ORDER.search(text)
     facts["order_number"] = order.group(1) if order else None
     email = _EMAIL.search(text)
@@ -50,8 +50,11 @@ def extract(text):
     return facts
 
 
+_UNWORN = ("unused", "tags on", "unworn", "not worn", "never worn", "never used", "not used", "still sealed")
+
+
 def _wear(lowered):
-    if "unused" in lowered or "tags on" in lowered:
+    if any(phrase in lowered for phrase in _UNWORN):
         return "unused"
     if "worn" in lowered:
         return "worn"

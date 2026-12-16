@@ -6,15 +6,21 @@ with the first result and does not run the tool again.
 """
 
 import json
+import sqlite3
 import logging
 import os
 import sys
+import threading
+import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 from harness.config import load_config, load_env_file
+from harness.front_door.deliver import product_for_webhook
 from harness.front_door.protocol import PROTOCOL_VERSION
 from harness.front_door.registry import build_registry
-from harness.log import emit
+from harness.log import configure_logging, emit
+from harness.migrate import apply, connect
 
 logger = logging.getLogger("harness.relay")
 
@@ -23,6 +29,7 @@ RELAY_URL = "HARNESS_RELAY_URL"
 DEFAULT_WAIT_S = 20
 MAX_WAIT_S = 25
 MAX_OUTPUT_BYTES = 64 * 1024
+CONCURRENT = 8
 
 
 class RelayCallError(Exception):
@@ -220,9 +227,70 @@ def _output_problem(output):
     return None
 
 
+def _envelope(item):
+    """The world event inside a relay webhook item: a dict with type and data."""
+    for source in _sources(item):
+        if isinstance(source.get("type"), str) and "data" in source:
+            return source
+    return None
+
+
+def _forward_webhook(item, registry):
+    """Send a world event to the live app as one delivery keyed by webhook id."""
+    envelope = _envelope(item)
+    webhook_id = _webhook_id(item) or _text(item.get("message_id"))
+    if envelope is None or not webhook_id:
+        return {"accepted": True}, None
+    product_id = product_for_webhook(
+        _first_field(item, "product_id"), _first_field(item, "run_id")
+    )
+    if not product_id:
+        return {"accepted": True, "status": "rejected", "summary": "no live product"}, None
+    virtual_now = (
+        _first_field(item, "virtual_now")
+        or _text(envelope.get("timestamp"))
+        or "1970-01-01T00:00:00Z"
+    )
+    arguments = {
+        "product_id": product_id,
+        "request_id": "webhook:" + webhook_id,
+        "kind": "webhook",
+        "virtual_now": virtual_now,
+        "payload": {
+            "type": envelope.get("type"),
+            "timestamp": envelope.get("timestamp"),
+            "data": envelope.get("data"),
+        },
+    }
+    outcome = registry.call("deliver", arguments)
+    if outcome is None:
+        return None, {"code": "unknown_tool"}
+    try:
+        body = json.loads(outcome["content"][0]["text"])
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None, {"code": "invalid_output"}
+    if not isinstance(body, dict):
+        return None, {"code": "invalid_output"}
+    reply = {"accepted": True}
+    for key in ("status", "summary", "served_by_version"):
+        if body.get(key) is not None:
+            reply[key] = body[key]
+    return reply, None
+
+
+def _first_field(item, name):
+    for source in _sources(item):
+        found = _text(source.get(name))
+        if found:
+            return found
+    return None
+
+
 def _invoke(item, registry):
     kind = item.get("kind")
-    if kind in ("webhook", "probe"):
+    if kind == "webhook":
+        return _forward_webhook(item, registry)
+    if kind == "probe":
         return {"accepted": True}, None
     if kind == "health":
         name, arguments = "describe", {}
@@ -235,7 +303,7 @@ def _invoke(item, registry):
     try:
         outcome = registry.call(name, arguments)
     except Exception:
-        logger.error("relay tool failed")
+        logger.exception("relay tool failed")
         return None, {"code": "failed"}
     if outcome is None:
         return None, {"code": "unknown_tool"}
@@ -287,6 +355,20 @@ def _dispatch(item, transport, registry, memory, strict):
             raise
 
 
+def _dispatch_safely(item, transport, registry, memory):
+    """Pool entry point. An unexpected error still answers the item."""
+    try:
+        _dispatch(item, transport, registry, memory, False)
+    except Exception as exc:
+        logger.error("relay item failed: %s", type(exc).__name__)
+        message_id = _text(item.get("message_id")) if isinstance(item, dict) else None
+        if message_id:
+            try:
+                transport.reply(message_id, error={"code": "failed"})
+            except Exception:
+                logger.error("relay reply failed")
+
+
 def _open_transport(environ, key):
     url = (environ.get(RELAY_URL) or "").strip()
     if not url.startswith("https://"):
@@ -309,13 +391,18 @@ def run(environ=None, transport=None, registry=None, rounds=None):
     if not key:
         logger.error("relay key is missing or empty")
         raise SystemExit(1)
+    replies = None
     if transport is None:
         transport = _open_transport(environ, key)
+        replies = _LockedTransport(_open_transport(environ, key))
     if registry is None:
         registry = build_registry()
-    memory = {}
+    memory = AnswerMemory(load_config(environ).database_url)
     served = 0
     strict = rounds is not None
+    pool = None
+    if not strict and replies is not None:
+        pool = ThreadPoolExecutor(max_workers=CONCURRENT)
     logger.info("relay client starting")
     while rounds is None or served < rounds:
         try:
@@ -324,14 +411,120 @@ def run(environ=None, transport=None, registry=None, rounds=None):
             logger.error("relay poll failed: %s", type(exc).__name__)
             if strict:
                 raise
+            time.sleep(1)
             continue
         if not item:
             if strict:
                 return served
             continue
-        _dispatch(item, transport, registry, memory, strict)
+        if pool is not None:
+            pool.submit(_dispatch_safely, item, replies, registry, memory)
+        else:
+            _dispatch(item, transport, registry, memory, strict)
         served += 1
     return served
+
+
+class _LockedTransport(object):
+    """Ack and reply from worker threads share one session, one call at a time."""
+
+    def __init__(self, inner):
+        self._inner = inner
+        self._lock = threading.Lock()
+
+    def inbox_ack(self, message_id):
+        with self._lock:
+            return self._inner.inbox_ack(message_id)
+
+    def reply(self, message_id, output=None, error=None):
+        with self._lock:
+            return self._inner.reply(message_id, output=output, error=error)
+
+
+class AnswerMemory(object):
+    """First answer per webhook id. Stored in the database when one is configured."""
+
+    def __init__(self, database=None):
+        self._local = {}
+        self._lock = threading.Lock()
+        self._database = database or None
+        self._ready = False
+
+    def _open(self):
+        connection = connect(self._database)
+        if not self._ready:
+            apply(connection)
+            self._ready = True
+        return connection
+
+    def __contains__(self, webhook_id):
+        return self._load(webhook_id) is not None
+
+    def __getitem__(self, webhook_id):
+        found = self._load(webhook_id)
+        if found is None:
+            raise KeyError(webhook_id)
+        return found
+
+    def __setitem__(self, webhook_id, answer):
+        with self._lock:
+            self._local[webhook_id] = answer
+        if not self._database:
+            return
+        output, error = answer
+        try:
+            connection = self._open()
+        except sqlite3.Error as exc:
+            logger.error("relay answer not stored: %s", type(exc).__name__)
+            return
+        try:
+            connection.execute(
+                "INSERT OR IGNORE INTO relay_answers "
+                "(webhook_id, kind, output, error, answered_at) VALUES (?, ?, ?, ?, ?)",
+                (
+                    webhook_id,
+                    None,
+                    None if output is None else json.dumps(output, sort_keys=True),
+                    None if error is None else json.dumps(error, sort_keys=True),
+                    time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                ),
+            )
+            connection.commit()
+        except sqlite3.Error as exc:
+            logger.error("relay answer not stored: %s", type(exc).__name__)
+        finally:
+            connection.close()
+
+    def _load(self, webhook_id):
+        with self._lock:
+            if webhook_id in self._local:
+                return self._local[webhook_id]
+        if not self._database:
+            return None
+        try:
+            connection = self._open()
+        except sqlite3.Error as exc:
+            logger.error("relay answers not read: %s %s", type(exc).__name__, exc)
+            return None
+        try:
+            row = connection.execute(
+                "SELECT output, error FROM relay_answers WHERE webhook_id = ?",
+                (webhook_id,),
+            ).fetchone()
+        except sqlite3.Error as exc:
+            logger.error("relay answers not read: %s %s", type(exc).__name__, exc)
+            row = None
+        finally:
+            connection.close()
+        if row is None:
+            return None
+        answer = (
+            None if row["output"] is None else json.loads(row["output"]),
+            None if row["error"] is None else json.loads(row["error"]),
+        )
+        with self._lock:
+            self._local[webhook_id] = answer
+        return answer
 
 
 class HttpRelayTransport(object):
@@ -493,6 +686,7 @@ def _tool_result(result):
 
 def main(argv=None):
     load_env_file()
+    configure_logging()
     try:
         run()
     except KeyboardInterrupt:

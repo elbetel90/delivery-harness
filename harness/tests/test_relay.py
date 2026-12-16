@@ -506,3 +506,52 @@ class RelayDialTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WebhookForwardTest(unittest.TestCase):
+    def _registry(self, calls):
+        registry = build_registry()
+
+        def deliver(arguments):
+            calls.append(arguments)
+            return {"status": "handled", "summary": "paid", "served_by_version": "1.0.0"}
+
+        registry.handlers["deliver"] = deliver
+        return registry
+
+    def _item(self, message_id, webhook_id):
+        return {
+            "message_id": message_id,
+            "kind": "webhook",
+            "webhook_id": webhook_id,
+            "run_id": "run-1",
+            "product_id": "prod-1",
+            "body": {
+                "type": "approval.decided",
+                "timestamp": "2026-12-14T15:00:00Z",
+                "data": {"approval_id": "apv-1", "decision": "approved", "amount": 41200},
+            },
+        }
+
+    def test_an_event_becomes_one_delivery_keyed_by_its_webhook_id(self):
+        calls = []
+        fake = _FakeRelay([self._item("w1", "evt-1")])
+        with tempfile.TemporaryDirectory() as folder:
+            environ = dict(_keyed(), HARNESS_DATABASE_URL=os.path.join(folder, "h.sqlite"))
+            run(environ, transport=fake, registry=self._registry(calls), rounds=1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["request_id"], "webhook:evt-1")
+        self.assertEqual(calls[0]["kind"], "webhook")
+        self.assertEqual(calls[0]["product_id"], "prod-1")
+        self.assertEqual(calls[0]["payload"]["type"], "approval.decided")
+        self.assertEqual(calls[0]["payload"]["data"]["amount"], 41200)
+        self.assertEqual(fake.replies[0]["output"]["status"], "handled")
+
+    def test_the_same_webhook_id_twice_gives_the_first_answer_and_one_delivery(self):
+        calls = []
+        fake = _FakeRelay([self._item("w1", "evt-1"), self._item("w2", "evt-1")])
+        with tempfile.TemporaryDirectory() as folder:
+            environ = dict(_keyed(), HARNESS_DATABASE_URL=os.path.join(folder, "h.sqlite"))
+            run(environ, transport=fake, registry=self._registry(calls), rounds=2)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(fake.replies[0]["output"], fake.replies[1]["output"])

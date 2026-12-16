@@ -181,18 +181,25 @@ def _run(command, checkout, env, timeout):
     import time
 
     started = time.time()
+    # stdin is closed so a child never waits on the worker's input, and the
+    # child leads its own process group so a timeout stops everything it started
+    # (a grandchild holding the output pipes would otherwise keep us waiting).
+    child = subprocess.Popen(
+        command,
+        cwd=str(checkout),
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        universal_newlines=True,
+        start_new_session=True,
+    )
     try:
-        completed = subprocess.run(
-            command,
-            cwd=str(checkout),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
+        stdout, stderr = child.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        _stop_group(child)
         raise StageTimeout("stage child timed out")
+    completed = subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
     tokens, cost = _usage(completed.stdout)
     elapsed = int((time.time() - started) * 1000)
     error = completed.stderr.strip() or "stage child failed"
@@ -200,6 +207,22 @@ def _run(command, checkout, env, timeout):
     if secret and secret in error:
         error = error.replace(secret, "")
     return tokens, cost, "%dms" % elapsed, completed.returncode, error.strip()
+
+
+def _stop_group(child):
+    import os
+    import signal
+
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(child.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            return
+        try:
+            child.communicate(timeout=5)
+            return
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def _usage(text):

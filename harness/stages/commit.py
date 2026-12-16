@@ -27,7 +27,7 @@ def commit_message(repo, message):
         raise CommitRejected("refusing --no-verify")
     completed = subprocess.run(argv, capture_output=True, text=True, check=False)
     if completed.returncode != 0:
-        detail = completed.stderr.strip() or "git commit failed"
+        detail = (completed.stderr.strip() + "\n" + completed.stdout.strip()).strip() or "git commit failed"
         raise CommitRejected(detail)
     return completed
 

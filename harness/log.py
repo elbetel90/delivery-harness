@@ -38,6 +38,23 @@ _LEVELS = {
 }
 
 
+def configure_logging(stream=None):
+    """Send harness log lines to stderr, one per line, flushed as written.
+
+    Without this nothing is configured and info lines are dropped. Does
+    nothing when the process already has a handler.
+    """
+    import sys
+
+    root = logging.getLogger()
+    if root.handlers:
+        return
+    handler = logging.StreamHandler(stream if stream is not None else sys.stderr)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+
+
 def redact(value):
     """Replace a customer message or token with its length."""
     if value is None:

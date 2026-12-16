@@ -96,8 +96,18 @@ class Supervisor:
             self.stop(product_id, version)
 
 
+_SECRET_MARKS = ("TOKEN", "SECRET", "PRIVATE_KEY", "CREDENTIAL", "API_KEY", "RELAY_KEY", "PASSWORD")
+
+
 def _child_env(app_token, extra_env):
-    env = os.environ.copy()
+    """The worker's environment minus every secret. Only the app token goes in."""
+    env = {}
+    for key, value in os.environ.items():
+        if any(mark in key.upper() for mark in _SECRET_MARKS):
+            continue
+        if key.startswith("GITHUB_APP_") or key.startswith("HOLDOUT_"):
+            continue
+        env[key] = value
     env["PYTHONUNBUFFERED"] = "1"
     env.pop("FACTORY_TOKEN", None)
     if extra_env:

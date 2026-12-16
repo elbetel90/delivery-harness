@@ -11,6 +11,7 @@ from socketserver import ThreadingMixIn
 from counter.env import assert_safe
 from counter.kinds import route
 from counter.pipeline import App, health_body
+from counter.store import Store
 from counter.world import WorldClient
 
 
@@ -71,13 +72,19 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def build_app(environ):
+    """The world from WORLD_MCP_URL with the app token; state shared by every version."""
     url = environ.get("WORLD_MCP_URL", "")
     token = environ.get("APP_TOKEN", "")
     version = environ.get("POLICY_VERSION", "1")
     world = None
     if isinstance(url, str) and url.strip():
         world = WorldClient(url, token)
-    return App(world, policy_version=version or "1")
+    folder = environ.get("APP_STATE_DIR", "")
+    store = None
+    if isinstance(folder, str) and folder.strip():
+        os.makedirs(folder, exist_ok=True)
+        store = Store(os.path.join(folder, "state.sqlite"))
+    return App(world, store=store, policy_version=version or "1")
 
 
 def serve(environ=None):
