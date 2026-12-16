@@ -50,6 +50,9 @@ class ProductBuildTest(unittest.TestCase):
             mold = json.loads((checkout / "mold.json").read_text())
             self.assertIn("Windows follow the answered day count.", mold["rules"])
             self.assertNotIn("factory-token-value", mold["rules"])
+            self.assertEqual(mold["answers"][0]["persona"], "ivy")
+            self.assertIn("Thirty days", mold["answers"][0]["answer"])
+            self.assertNotIn("factory-token-value", json.dumps(mold["answers"]))
             recorded = args.read_text()
             self.assertIn(
                 "Implement the Python packages named counter and returns",

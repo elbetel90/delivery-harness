@@ -18,7 +18,7 @@ from pathlib import Path
 from harness.config import load_config
 from harness.migrate import apply, connect
 from harness.stages.adapter import StageTimeout, record_evidence, run_child
-from harness.stages.commit import CommitRejected, stage_commit
+from harness.stages.commit import stage_commit
 from harness.stages.repos import create_product_repo, select_host
 from harness.stages.sequence import run_build
 
@@ -36,6 +36,12 @@ TASKS = {
     "implement": (
         "Read mold.json, layout.txt, and the test modules already in this directory. "
         "Implement the Python packages named counter and returns that those tests import. "
+        "This code issues customer refunds, store credit, and other payments, so every money "
+        "decision must follow the client's rules exactly. "
+        "mold.json services lists the world's operations with their exact argument names: call "
+        "only those operations, with exactly those arguments. "
+        "The answers in mold.json are what the client's people said; where one disagrees with "
+        "a decision marked is_default, follow the answer. "
         "Do not change files under a tests directory. "
         "Stay inside this directory."
     ),
@@ -44,9 +50,15 @@ TASKS = {
         "Stay inside this directory."
     ),
 }
+VERDICT_TASK = (
+    " verdict.json lists held-out checks the last release failed; each id names the rule "
+    "it tests. Re-read those rules in mold.json and fix that behaviour."
+)
 FIX_TASK = (
     "Read mold.json and stages/check.txt. "
     "Fix the Python packages so the tests pass. "
+    "This code issues customer refunds and other payments, so every money decision must "
+    "follow the client's rules exactly. "
     "Do not change files under a tests directory. "
     "Stay inside this directory."
 )
@@ -125,6 +137,16 @@ def examples_pass(checkout, timeout=180):
     return ok
 
 
+def example_modules(checkout):
+    """Every test module the example tests placed in the checkout, by dotted name."""
+    names = []
+    for package in PACKAGES:
+        folder = Path(checkout) / package / "tests"
+        for path in sorted(folder.glob("test_*.py")):
+            names.append("%s.tests.%s" % (package, path.stem))
+    return names
+
+
 def example_report(checkout, timeout=180):
     """Return whether the example modules passed, and their captured output."""
     env = {
@@ -133,13 +155,7 @@ def example_report(checkout, timeout=180):
         "PYTHONDONTWRITEBYTECODE": "1",
     }
     completed = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "unittest",
-            "counter.tests.test_pipeline",
-            "returns.tests.test_policy",
-        ],
+        [sys.executable, "-m", "unittest"] + example_modules(checkout),
         cwd=str(checkout),
         env=env,
         capture_output=True,
@@ -193,6 +209,8 @@ def main(argv):
 def _stage(connection, dest, context, source, timeout, checker, app_root, plugin_dir, state):
     stage = context["stage"]
     task = TASKS.get(stage, "Read mold.json. Stay inside this directory.")
+    if stage == "implement" and _failed_verdict(dest):
+        task = task + VERDICT_TASK
     specs = stage == "implement" and checker is examples_pass
     if specs:
         _place_specs(app_root, dest)
@@ -201,6 +219,8 @@ def _stage(connection, dest, context, source, timeout, checker, app_root, plugin
     child = _blank()
     passed = False
     for _attempt in range(attempts):
+        if connection.in_transaction:
+            connection.commit()
         print("stage %s starting" % stage, flush=True)
         try:
             child = run_child(
@@ -249,17 +269,37 @@ def _stage(connection, dest, context, source, timeout, checker, app_root, plugin
     _issue_file(dest, context)
     _note(dest, stage, context["run_id"])
     _add(dest)
-    try:
+    if _staged(dest):
         stage_commit(dest, "record %s" % stage, context["issue_id"], context["run_id"])
-    except CommitRejected as exc:
-        if "nothing to commit" not in str(exc) and "no changes added" not in str(exc):
-            raise
     sha = _sha(dest)
     state["commit"] = sha
     print("stage %s commit %s" % (stage, sha), flush=True)
     child["outcome"] = "0"
     child["commit"] = sha
     return child
+
+
+def _staged(repo):
+    """True when the index differs from HEAD, or there is no HEAD yet."""
+    if not _has_commit(repo):
+        return True
+    completed = subprocess.run(
+        ["git", "-C", str(repo), "diff", "--cached", "--quiet"],
+        capture_output=True,
+        check=False,
+    )
+    return completed.returncode != 0
+
+
+def _failed_verdict(dest):
+    path = dest / "verdict.json"
+    if not path.is_file():
+        return False
+    try:
+        body = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return False
+    return isinstance(body, dict) and body.get("pass") is False and bool(body.get("failing_ids"))
 
 
 def _failed(child):
@@ -358,9 +398,10 @@ def _write_mold(connection, order, dest):
     decisions = ""
     services = ""
     success = ""
+    answers = ""
     if row is not None and row["current_mold_version"]:
         mold = connection.execute(
-            "SELECT rules, decisions, services, success_measures FROM mold_versions "
+            "SELECT rules, decisions, services, success_measures, answers FROM mold_versions "
             "WHERE product_id = ? AND version = ?",
             (order["product_id"], row["current_mold_version"]),
         ).fetchone()
@@ -369,19 +410,22 @@ def _write_mold(connection, order, dest):
             decisions = mold["decisions"] or ""
             services = mold["services"] or ""
             success = mold["success_measures"] or ""
+            answers = mold["answers"] or ""
     for secret in _secrets(connection, order["run_id"]):
         if isinstance(secret, str) and secret:
             rules = rules.replace(secret, "")
             decisions = decisions.replace(secret, "")
             services = services.replace(secret, "")
             success = success.replace(secret, "")
+            answers = answers.replace(secret, "")
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "mold.json").write_text(
         json.dumps(
             {
+                "answers": _decode(answers),
                 "decisions": _decode(decisions),
                 "rules": _decode(rules),
-                "services": services,
+                "services": _decode(services),
                 "success_measures": success,
             },
             sort_keys=True,
