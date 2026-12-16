@@ -2,7 +2,9 @@ import json
 import logging
 import unittest
 
-from harness.log import emit, latency_ms, redact
+import io
+
+from harness.log import configure_logging, emit, latency_ms, redact
 
 
 class LogShapeTest(unittest.TestCase):
@@ -44,6 +46,20 @@ class LogShapeTest(unittest.TestCase):
 
     def test_latency_is_milliseconds(self):
         self.assertEqual(latency_ms(1.0, 1.25), 250)
+
+    def test_configured_logging_writes_info_lines_without_tokens(self):
+        root = logging.getLogger()
+        saved_handlers, saved_level = root.handlers[:], root.level
+        root.handlers = []
+        stream = io.StringIO()
+        try:
+            configure_logging(stream)
+            emit("info", event="job", order_id="o-1", factory_token="secret-token-value")
+        finally:
+            root.handlers, root.level = saved_handlers, saved_level
+        written = stream.getvalue()
+        self.assertIn('"order_id":"o-1"', written)
+        self.assertNotIn("secret-token-value", written)
 
 
 if __name__ == "__main__":
