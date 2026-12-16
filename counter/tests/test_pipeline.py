@@ -328,7 +328,9 @@ class HolidayAppTest(unittest.TestCase):
         self.assertEqual(desk.named("helpdesk_set_status")[0]["status"], "waiting_on_customer")
 
     def test_approval_pays_the_stored_amount_after_the_decider_changes(self):
-        app, desk = app_for("unused", 1000)
+        # A $420 order, so the $412 refund fits on the line (R6 caps a payment at
+        # what the line has left; a $10 order could never pay $412).
+        app, desk = app_for("unused", 42000)
 
         def first(facts, policy_version="1"):
             del facts

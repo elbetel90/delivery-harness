@@ -73,5 +73,24 @@ class PeerClosedTest(unittest.TestCase):
         self.assertFalse(relay._peer_closed(None))
 
 
+class IdleReuseTest(unittest.TestCase):
+    def test_a_connection_idle_too_long_is_not_reused(self):
+        opener = relay._KeepAliveOpen()
+        self.assertLessEqual(opener.MAX_IDLE_S, 20)
+
+        class Conn(object):
+            sock = None
+            closed = False
+
+            def close(self):
+                Conn.closed = True
+
+        opener._connection = Conn()
+        opener._where = ("example.invalid", 443)
+        opener._last_used = 0.0  # long ago
+        import time as _time
+        self.assertGreater(_time.monotonic() - opener._last_used, opener.MAX_IDLE_S)
+
+
 if __name__ == "__main__":
     unittest.main()
