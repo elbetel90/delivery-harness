@@ -371,5 +371,88 @@ def _pad(segment):
     return base64.urlsafe_b64decode(text)
 
 
+
+class PublicRepoTest(unittest.TestCase):
+    def test_a_product_repo_is_public_unless_asked_private(self):
+        from harness.stages.repos import GitHubAppHost
+
+        seen = []
+
+        def transport(method, url, body=None, headers=None):
+            seen.append(body)
+            return {"clone_url": "https://github.com/o/p.git", "full_name": "o/p"}
+
+        base = {"GITHUB_APP_ID": "1", "GITHUB_APP_INSTALLATION_ID": "2", "GITHUB_APP_PRIVATE_KEY": "k"}
+        for extra, private in (({}, False), ({"PRODUCT_REPO_PRIVATE": "1"}, True)):
+            host = GitHubAppHost(dict(base, **extra), transport)
+            host._call = lambda method, url, body: transport(method, url, body)
+            host.create("p")
+            self.assertIs(seen[-1]["private"], private)
+
+    def test_a_committed_key_value_stops_the_push(self):
+        from harness.stages.product import refuse_secret_values
+
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        (repo / "notes.txt").write_text("check the bearer token on every request\n")
+        subprocess.run(["git", "-C", str(repo), "add", "notes.txt"], check=True)
+        environ = {"OPENROUTER_API_KEY": "sk-or-v1-abcdefghijklmnop"}
+        refuse_secret_values(repo, environ)
+        (repo / "leak.txt").write_text("key=sk-or-v1-abcdefghijklmnop\n")
+        subprocess.run(["git", "-C", str(repo), "add", "leak.txt"], check=True)
+        with self.assertRaises(ValueError) as caught:
+            refuse_secret_values(repo, environ)
+        self.assertIn("leak.txt", str(caught.exception))
+        self.assertNotIn("abcdefghijklmnop", str(caught.exception))
+
+
+
+class CommitIdentityTest(unittest.TestCase):
+    def test_a_product_commit_is_not_authored_by_the_person(self):
+        from harness.stages.product import _identity
+        from harness.stages.repos import LocalRepoHost
+
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        subprocess.run(["git", "-C", str(repo), "config", "user.name", "A Person"], check=True)
+        subprocess.run(["git", "-C", str(repo), "config", "user.email", "person@example.com"], check=True)
+        _identity(repo, LocalRepoHost(Path(tempfile.mkdtemp())))
+        (repo / "a.txt").write_text("a\n")
+        subprocess.run(["git", "-C", str(repo), "add", "a.txt"], check=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "a"], check=True)
+        shown = subprocess.run(
+            ["git", "-C", str(repo), "log", "-1", "--format=%an <%ae>|%cn <%ce>"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(shown, "delivery-harness <harness@localhost>|delivery-harness <harness@localhost>")
+
+    def test_the_app_commits_as_its_bot_account(self):
+        from harness.stages.repos import GitHubAppHost
+
+        calls = []
+
+        def call(method, url, payload, signed=None):
+            calls.append(url)
+            if url.endswith("/app"):
+                return {"slug": "my-harness"}
+            return {"id": 42, "login": "my-harness[bot]"}
+
+        host = GitHubAppHost({"GITHUB_APP_ID": "1", "GITHUB_APP_INSTALLATION_ID": "2", "GITHUB_APP_PRIVATE_KEY": "k"})
+        host._call = call
+        import harness.stages.repos as repos
+        saved = repos.sign_app_jwt
+        repos.sign_app_jwt = lambda app_id, key: "jwt"
+        try:
+            self.assertEqual(
+                host.commit_identity(),
+                ("my-harness[bot]", "42+my-harness[bot]@users.noreply.github.com"),
+            )
+            host.commit_identity()
+        finally:
+            repos.sign_app_jwt = saved
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(calls[1].endswith("/users/my-harness%5Bbot%5D"))
+
+
 if __name__ == "__main__":
     unittest.main()

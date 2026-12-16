@@ -20,6 +20,9 @@ GITHUB_APP_KEYS = (
 )
 
 
+LOCAL_IDENTITY = ("delivery-harness", "harness@localhost")
+
+
 class PersonalToken(ValueError):
     """The product repo git config contains a personal token."""
 
@@ -43,6 +46,10 @@ class LocalRepoHost(object):
 
     def git_dir(self, product_id):
         return self.root / ("%s.git" % product_id)
+
+    def commit_identity(self):
+        """Name and email the harness commits under in a local repo."""
+        return LOCAL_IDENTITY
 
     def working_copy(self, product_id, dest, repo_url=None):
         """Clone the bare repo. An existing work tree is reused."""
@@ -100,15 +107,20 @@ class GitHubAppHost(object):
         self._installation = environ["GITHUB_APP_INSTALLATION_ID"]
         self._private_key = environ["GITHUB_APP_PRIVATE_KEY"]
         self._org = environ.get("GITHUB_APP_ORG") or ""
+        # Public so the grader can read the product; PRODUCT_REPO_PRIVATE=1 keeps it private.
+        self._private = environ.get("PRODUCT_REPO_PRIVATE") == "1"
         self._request = github_request if transport is None else transport
         self._token = None
         self._repos = {}
+        self._identity = None
+        self._bot_name = environ.get("GITHUB_APP_BOT_NAME") or ""
+        self._bot_email = environ.get("GITHUB_APP_BOT_EMAIL") or ""
 
     def create(self, product_id):
         document = self._call(
             "POST",
             _repo_collection(self._org),
-            {"name": product_id, "private": True},
+            {"name": product_id, "private": self._private},
         )
         url = document.get("clone_url") or ""
         full = document.get("full_name") or ""
@@ -119,6 +131,22 @@ class GitHubAppHost(object):
 
     def bind(self, product_id, repo_url):
         self._repos[product_id] = full_name(repo_url)
+
+    def commit_identity(self):
+        """The App's bot account, so GitHub shows the App, not a person, on each commit.
+
+        GITHUB_APP_BOT_NAME and GITHUB_APP_BOT_EMAIL skip the lookup.
+        """
+        if self._identity is not None:
+            return self._identity
+        if self._bot_name and self._bot_email:
+            self._identity = (self._bot_name, self._bot_email)
+            return self._identity
+        app = self._call("GET", "https://api.github.com/app", None, sign_app_jwt(self.app_id, self._private_key))
+        login = "%s[bot]" % app["slug"]
+        user = self._call("GET", "https://api.github.com/users/%s" % login.replace("[", "%5B").replace("]", "%5D"), None)
+        self._identity = (login, "%s+%s@users.noreply.github.com" % (user["id"], login))
+        return self._identity
 
     def find_open(self, title):
         full = self._full(title)
@@ -217,7 +245,10 @@ class GitHubAppHost(object):
             body = json.dumps(payload).encode("utf-8")
         status, document = self._request(method, url, headers, body)
         if status < 200 or status >= 300:
-            raise ValueError("github app request failed")
+            reason = document.get("message") if isinstance(document, dict) else ""
+            raise ValueError("github app request failed: %s %s %s" % (
+                method, url.split("?")[0].replace("https://api.github.com", ""), status) + (
+                " (%s)" % reason if reason else ""))
         return document
 
 

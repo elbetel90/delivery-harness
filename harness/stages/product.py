@@ -17,9 +17,9 @@ from pathlib import Path
 
 from harness.config import load_config
 from harness.migrate import apply, connect
-from harness.stages.adapter import StageTimeout, record_evidence, run_child
+from harness.stages.adapter import openrouter_key, StageTimeout, record_evidence, run_child
 from harness.stages.commit import stage_commit
-from harness.stages.repos import create_product_repo, select_host
+from harness.stages.repos import LOCAL_IDENTITY, create_product_repo, select_host
 from harness.stages.sequence import run_build
 
 REPO = Path(__file__).resolve().parents[2]
@@ -105,7 +105,7 @@ def build_product(
     dest = Path(work_root) / "products" / order["product_id"]
     _outside(dest, REPO)
     host.working_copy(order["product_id"], dest, repo_url)
-    _identity(dest)
+    _identity(dest, host)
     _write_mold(connection, order, dest)
     state = {"fallback": False, "commit": None}
 
@@ -127,8 +127,49 @@ def build_product(
     result["fallback"] = state["fallback"]
     result["commit"] = state["commit"]
     if _has_commit(dest):
+        refuse_secret_values(dest, source)
         _publish(host, dest)
     return result
+
+
+_SECRET_NAMES = (
+    "OPENROUTER_API_KEY",
+    "GITHUB_APP_PRIVATE_KEY",
+    "SIMHOURS_RELAY_KEY",
+    "MODEL_GATEWAY_KEY",
+    "HOLDOUT_CREDENTIAL",
+)
+
+
+def refuse_secret_values(repo, environ):
+    """The product repo is public: refuse to push when a committed file holds a real key.
+
+    Checks the values themselves, so text that only talks about tokens passes.
+    """
+    values = [environ.get(name) or "" for name in _SECRET_NAMES]
+    values = [value.strip() for value in values]
+    try:
+        key = openrouter_key()
+    except Exception:
+        key = None
+    if key:
+        values.append(key.strip())
+    values = [value for value in values if len(value) >= 12]
+    if not values:
+        return
+    listed = subprocess.run(
+        ["git", "-C", str(repo), "ls-files", "-z"],
+        capture_output=True,
+        check=True,
+    ).stdout.decode("utf-8", "replace")
+    for name in filter(None, listed.split("\0")):
+        try:
+            text = (Path(repo) / name).read_text(errors="replace")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for value in values:
+            if value in text:
+                raise ValueError("a committed file holds a secret value: %s" % name)
 
 
 def examples_pass(checkout, timeout=180):
@@ -490,23 +531,14 @@ def _outside(path, root):
         raise ValueError("work directory must sit outside the harness tree")
 
 
-def _identity(repo):
-    email = subprocess.run(
-        ["git", "-C", str(repo), "config", "--get", "user.email"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if email.returncode == 0 and email.stdout.strip():
-        return
-    subprocess.run(
-        ["git", "-C", str(repo), "config", "user.email", "harness@localhost"],
-        check=True,
-    )
-    subprocess.run(
-        ["git", "-C", str(repo), "config", "user.name", "delivery-harness"],
-        check=True,
-    )
+def _identity(repo, host=None):
+    """Commit as the harness, never as the person whose global git config is on the machine."""
+    if host is not None and hasattr(host, "commit_identity"):
+        name, email = host.commit_identity()
+    else:
+        name, email = LOCAL_IDENTITY
+    for key, value in (("user.name", name), ("user.email", email)):
+        subprocess.run(["git", "-C", str(repo), "config", key, value], check=True)
 
 
 def _add(repo):
