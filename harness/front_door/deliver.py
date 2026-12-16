@@ -265,6 +265,17 @@ def product_for_webhook(product_id=None, run_id=None):
             ).fetchone()
             if row is not None:
                 return row["product_id"]
+        # A world event with no product or run names the product of the latest
+        # run: earlier runs' products stay live, and Sim Hours does not promise
+        # to name either field.
+        row = connection.execute(
+            "SELECT live_pointers.product_id FROM live_pointers "
+            "JOIN orders ON orders.product_id = live_pointers.product_id "
+            "WHERE live_pointers.live_version_id IS NOT NULL "
+            "ORDER BY orders.accepted_at DESC, orders.rowid DESC LIMIT 1"
+        ).fetchone()
+        if row is not None:
+            return row["product_id"]
         rows = connection.execute(
             "SELECT live_pointers.product_id FROM live_pointers "
             "WHERE live_pointers.live_version_id IS NOT NULL"
