@@ -127,7 +127,7 @@ def _ticket(app, body, payload, ticket_id):
     loaded = helpdesk.get_ticket(app.world, ticket_id)
     text = _ticket_text(loaded)
     found = extract(text if isinstance(text, str) else "")
-    order, line = _resolve_order(app, payload, found)
+    order, line = _resolve_order(app, payload, found, loaded)
     count = _return_count(app, order)
     facts, line = _facts(order, line, found, body["virtual_now"], count, text)
     line_id = line.get("line_id") if line else "none"
@@ -283,13 +283,18 @@ def _reject_approval(app, link):
     return _result("handled", "rejected", reply)
 
 
-def _resolve_order(app, payload, found):
-    order_id = payload.get("order_id")
+def _resolve_order(app, payload, found, ticket=None):
+    """The order named on the delivery, else on the ticket, else found by email or customer.
+
+    The real get_ticket nests order_id, email and customer under "ticket".
+    """
+    held = _ticket_fields(ticket)
+    order_id = payload.get("order_id") or held.get("order_id")
     if isinstance(order_id, str) and order_id.strip():
         loaded = app.world.call("payments_get_order", {"order_id": order_id})
         mapped = map_order(_unwrap_order(loaded))
         return mapped, _pick_line(mapped)
-    email = found.get("email")
+    email = found.get("email") or held.get("email") or held.get("customer")
     if email:
         loaded = app.world.call("payments_find_orders", {"query": email})
         order = _first_order(loaded)
@@ -323,17 +328,30 @@ def _return_count(app, order):
 
 
 def map_order(order):
-    """Copy the printed payments_get_order fields onto one struct."""
+    """Copy the payments_get_order fields onto one struct.
+
+    The real world prints {"order": {"id", ..., "lines": {"L1": {...}, "SHIP": {...}}}}:
+    lines keyed by line id, and shipping as the SHIP line. A list of lines and a
+    top-level shipping field are read too.
+    """
     if not isinstance(order, dict):
         raise ValueError("order must be an object")
+    raw_lines = order.get("lines") or []
+    if isinstance(raw_lines, dict):
+        raw_lines = [dict(value, line_id=value.get("line_id") or key)
+                     for key, value in raw_lines.items() if isinstance(value, dict)]
     lines = []
-    for raw in order.get("lines") or []:
-        lines.append(_map_line(raw))
     shipping = order.get("shipping")
+    for raw in raw_lines:
+        if str(raw.get("line_id")).upper() == "SHIP" or raw.get("sku") == "shipping":
+            if shipping is None:
+                shipping = raw.get("paid") or 0
+            continue
+        lines.append(_map_line(raw))
     if shipping is None:
         shipping = order.get("shipping_fee") or 0
     return {
-        "order_id": order.get("order_id"),
+        "order_id": order.get("order_id") or order.get("id"),
         "customer_email": order.get("customer_email") or order.get("email"),
         "customer": order.get("customer") or order.get("customer_id"),
         "gift": bool(order.get("gift")),
@@ -407,7 +425,8 @@ def _returned_parts(kit, text):
     """The customer names the parts coming back. A part not named stays with them."""
     lowered = (text or "").lower()
     parts = kit.get("parts") or []
-    named = [part for part in parts if part.get("name") and part["name"].lower() in lowered]
+    named = [part for part in parts if part.get("name") and part["name"].lower() in lowered
+             and not _kept(part["name"].lower(), lowered)]
     if not named or len(named) == len(parts):
         return kit
     marked = []
@@ -416,6 +435,18 @@ def _returned_parts(kit, text):
         copy["returned"] = part in named
         marked.append(copy)
     return {"kit_price": kit["kit_price"], "parts": marked}
+
+
+def _kept(name, lowered):
+    """"Keeping the pot", "I'll keep the pot", "the pot stays": a part the customer keeps."""
+    import re
+
+    word = re.escape(name)
+    patterns = (
+        r"\bkeep(?:ing|s)?\s+(?:the\s+|my\s+)?%s\b" % word,
+        r"\b%s\s+(?:stays|i(?:'| a)m keeping|i will keep|i'll keep)\b" % word,
+    )
+    return any(re.search(pattern, lowered) for pattern in patterns)
 
 
 def _pick_line(mapped):
@@ -452,6 +483,19 @@ def _first_order(loaded):
     if isinstance(loaded, list) and loaded:
         return loaded[0]
     return None
+
+
+def _ticket_fields(loaded):
+    """order_id, email and customer from a get_ticket result, nested or flat."""
+    if not isinstance(loaded, dict):
+        return {}
+    nested = loaded.get("ticket") if isinstance(loaded.get("ticket"), dict) else {}
+    fields = {}
+    for name in ("order_id", "email", "customer"):
+        value = nested.get(name) or loaded.get(name)
+        if isinstance(value, str) and value.strip():
+            fields[name] = value.strip()
+    return fields
 
 
 def _ticket_text(loaded):

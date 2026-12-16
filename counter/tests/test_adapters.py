@@ -67,7 +67,7 @@ class PaymentsTest(unittest.TestCase):
         payments.refund(store, world, "T", "L", "172.00", CONTEXT)
         payments.refund(store, world, "T", "L", "172.00", CONTEXT)
         self.assertEqual(len(store.effects), 1)
-        self.assertEqual(len(world.named("payments_refund_line")), 1)
+        self.assertEqual(len(world.named("payments_refund")), 1)
         self.assertEqual(world.calls[0][1]["idempotency_key"], "T:L:refund")
         self.assertEqual(world.calls[0][1]["amount"], 17200)
 
@@ -76,7 +76,7 @@ class PaymentsTest(unittest.TestCase):
         world = Desk()
         payments.refund(store, world, "T", "L1", "10.00", CONTEXT)
         payments.refund(store, world, "T", "L2", "10.00", CONTEXT)
-        keys = [args["idempotency_key"] for args in world.named("payments_refund_line")]
+        keys = [args["idempotency_key"] for args in world.named("payments_refund")]
         self.assertEqual(keys, ["T:L1:refund", "T:L2:refund"])
         self.assertEqual(len(store.effects), 2)
 
@@ -103,7 +103,7 @@ class PaymentsTest(unittest.TestCase):
         world = Desk()
         payments.refund(store, world, "T", "L1", "172.00", CONTEXT)
         name, payload = world.calls[0]
-        self.assertEqual(name, "payments_refund_line")
+        self.assertEqual(name, "payments_refund")
         self.assertEqual(
             set(payload.keys()), {"amount", "reason", "line_id", "order_id", "idempotency_key"}
         )
@@ -128,9 +128,9 @@ class PaymentsTest(unittest.TestCase):
         world = Desk()
         payments.credit(store, world, "T", "L", "82.00", CONTEXT)
         name, payload = world.calls[0]
-        self.assertEqual(name, "payments_credit_line")
+        self.assertEqual(name, "payments_credit")
         self.assertEqual(payload["customer"], "cust-1")
-        self.assertEqual(world.named("payments_refund_line"), [])
+        self.assertEqual(world.named("payments_refund"), [])
 
 
 class ApprovalAdapterTest(unittest.TestCase):
@@ -250,7 +250,7 @@ class BoundaryTest(unittest.TestCase):
         with self.assertRaises(WorldError):
             client.call_at("https://evil.example/mcp", "helpdesk_get_ticket", {})
         with self.assertRaises(WorldError):
-            client.call_at("https://example-payments.invalid/refund", "payments_refund_line", {})
+            client.call_at("https://example-payments.invalid/refund", "payments_refund", {})
         with self.assertRaises(WorldError):
             client.call_at("http://world.example/mcp", "helpdesk_get_ticket", {})
         self.assertEqual(called, [])

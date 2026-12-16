@@ -151,7 +151,7 @@ class SharedStateTest(unittest.TestCase):
         for request_id in ("w1", "w2"):
             done = route(second, {"kind": "webhook", "payload": event, "virtual_now": "2026-12-14T10:30:00Z", "request_id": request_id})
             self.assertEqual(done["status"], "handled")
-        refunds = desk.named("payments_refund_line")
+        refunds = desk.named("payments_refund")
         self.assertEqual(len(refunds), 1)
         self.assertEqual(refunds[0]["amount"], 41200)
 
