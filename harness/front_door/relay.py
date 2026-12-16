@@ -78,9 +78,16 @@ class _KeepAliveOpen(object):
     reply. Redirects are refused, as before. A connection the server dropped is
     reopened once, only when the request never got an answer."""
 
+    # A connection idle longer than this is not reused. A network path can drop
+    # an idle connection without telling either end; a request on it then waits
+    # its whole timeout. A fresh TLS connection costs about 0.7 s; the MCP
+    # session id is kept, so no new initialize is needed.
+    MAX_IDLE_S = 15.0
+
     def __init__(self):
         self._connection = None
         self._where = None
+        self._last_used = 0.0
 
     def __call__(self, request, timeout=None):
         import http.client
@@ -98,7 +105,9 @@ class _KeepAliveOpen(object):
         headers = dict(request.header_items())
         headers.setdefault("Connection", "keep-alive")
         for attempt in (0, 1):
-            if self._connection is not None and _peer_closed(self._connection.sock):
+            if self._connection is not None and (
+                    _peer_closed(self._connection.sock)
+                    or time.monotonic() - self._last_used > self.MAX_IDLE_S):
                 # Sim Hours closes an idle connection. Reopen now rather than
                 # spend a round trip finding out.
                 self._close()
@@ -128,6 +137,7 @@ class _KeepAliveOpen(object):
             except Exception:
                 self._close()
                 raise
+            self._last_used = time.monotonic()
             if response.getheader("Connection", "").lower() == "close":
                 self._close()
             if 300 <= response.status < 400:
