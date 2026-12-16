@@ -13,7 +13,7 @@ class WearWordsTest(unittest.TestCase):
         result = run(App(desk), "ticket.created", {"ticket_id": "T1", "order_id": "o1"}, virtual_now="2026-12-14")
         self.assertEqual(result["summary"], "credit_offer")
         self.assertIn("152.00", result["reply"])
-        self.assertEqual(desk.named("helpdesk_set_ticket_status")[-1]["status"], "waiting_on_customer")
+        self.assertEqual(desk.named("helpdesk_set_status")[-1]["status"], "waiting_on_customer")
         self.assertEqual(money_names(desk), [])
 
 
@@ -29,7 +29,7 @@ class KitPartTest(unittest.TestCase):
         desk = Desk(ticket=ticket("Returning the pan only from the cook kit, it's unused."), order=line_order)
         result = run(App(desk), "ticket.created", {"ticket_id": "T1", "order_id": "o1"}, virtual_now="2026-12-14")
         self.assertEqual(result["summary"], "refund")
-        self.assertEqual([args["amount"] for args in desk.named("payments_refund_line")], [4343])
+        self.assertEqual([args["amount"] for args in desk.named("payments_refund")], [4343])
 
 
 if __name__ == "__main__":

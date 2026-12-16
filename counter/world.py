@@ -192,8 +192,36 @@ def mcp_transport(url, token, name, arguments):
         raise ToolError(400, "world call failed")
     result = parsed.get("result")
     if isinstance(result, dict) and result.get("isError"):
-        return refusal(tool_value(result))
-    return tool_value(result)
+        value = refusal(tool_value(result))
+    else:
+        value = tool_value(result)
+        if _is_error_body(value):
+            # The real world answers a failure as an ordinary result:
+            # {"error": "service_unavailable", "status": 503}.
+            value = refusal(value)
+    log_shape(name, value)
+    return value
+
+
+def _is_error_body(value):
+    """{"error": code, "status": n} with no other fields: a refusal or an outage."""
+    if not isinstance(value, dict) or not isinstance(value.get("error"), str):
+        return False
+    if value.get("ok") is True:
+        return False
+    return isinstance(value.get("status"), int) or set(value) <= {"error", "message", "code"}
+
+
+def log_shape(name, value):
+    """One line per world call: the tool and the result's top-level keys, never values."""
+    import sys
+
+    if isinstance(value, dict):
+        shape = ",".join(sorted(str(key) for key in value))
+    else:
+        shape = type(value).__name__
+    sys.stderr.write(json.dumps({"event": "world_call", "tool": name, "keys": shape}) + "\n")
+    sys.stderr.flush()
 
 
 def refusal(value):
@@ -203,6 +231,7 @@ def refusal(value):
     if isinstance(value, dict):
         code = value.get("code") or value.get("error")
         message = value.get("message") or value.get("text") or ""
-    if code in ("unavailable", "service_unavailable", "http_503"):
+    status = value.get("status") if isinstance(value, dict) else None
+    if code in ("unavailable", "service_unavailable", "http_503") or (isinstance(status, int) and status >= 500):
         raise ToolError(503, "unavailable")
     return {"refused": True, "error": code or "refused", "message": message}

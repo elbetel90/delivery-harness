@@ -9,8 +9,8 @@ its key and is not sent again.
 from counter.cents import to_cents
 
 ACTIONS = ("refund", "credit", "exchange", "replacement", "label")
-REFUND = "payments_refund_line"
-CREDIT = "payments_credit_line"
+REFUND = "payments_refund"
+CREDIT = "payments_credit"
 EXCHANGE = "payments_exchange"
 REPLACEMENT = "payments_replacement"
 LABEL = "payments_label"

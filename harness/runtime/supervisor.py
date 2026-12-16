@@ -46,12 +46,17 @@ class Supervisor:
             if current is not None and current.poll() is None:
                 raise ValueError("release is already running")
         env = _child_env(app_token, extra_env)
-        child = subprocess.Popen(
-            list(command),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            env=env,
-        )
+        log = _app_log(extra_env, version)
+        try:
+            child = subprocess.Popen(
+                list(command),
+                stdout=subprocess.PIPE,
+                stderr=log,
+                env=env,
+            )
+        finally:
+            if hasattr(log, "close"):
+                log.close()
         try:
             bind, port = _read_bind(child)
             _close_pipes(child)
@@ -180,3 +185,16 @@ def _close_pipes(child):
     for pipe in (child.stdout, child.stderr):
         if pipe is not None and not pipe.closed:
             pipe.close()
+
+
+def _app_log(extra_env, version):
+    """The app's stderr (world call shapes, tracebacks) goes to app-<version>.log in its
+    state folder, so a live problem can be read afterwards. No state folder: discarded."""
+    folder = (extra_env or {}).get("APP_STATE_DIR")
+    if not folder:
+        return subprocess.DEVNULL
+    try:
+        os.makedirs(folder, exist_ok=True)
+        return open(os.path.join(folder, "app-%s.log" % version), "ab")
+    except OSError:
+        return subprocess.DEVNULL

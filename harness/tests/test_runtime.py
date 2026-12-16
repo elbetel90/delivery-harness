@@ -310,6 +310,10 @@ class RuntimeTest(unittest.TestCase):
         one = self.proxy.deliver(self._delivery("product-1", "req-one"), connection)
         self.assertEqual(one["served_by_version"], "blue")
         self.assertEqual(one["summary"], "decline")
+        latency = connection.execute(
+            "SELECT latency FROM deliveries WHERE request_id = 'req-one'"
+        ).fetchone()[0]
+        self.assertGreaterEqual(int(latency), 200)
         errors = []
         bodies = []
 

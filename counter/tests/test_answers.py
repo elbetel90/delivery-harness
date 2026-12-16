@@ -28,7 +28,7 @@ class Refusing(Desk):
 
     def call(self, name, arguments):
         result = Desk.call(self, name, arguments)
-        if name in ("payments_refund_line", "payments_credit_line"):
+        if name in ("payments_refund", "payments_credit"):
             return {"refused": True, "error": "exceeds_remaining", "message": "more than remaining"}
         return result
 
@@ -51,8 +51,8 @@ class RefusedMoneyTest(unittest.TestCase):
         self.assertNotEqual(result["summary"], "refund")
         replies = " ".join(args["text"] for args in desk.named("helpdesk_reply"))
         self.assertNotIn("refund", replies.lower())
-        self.assertNotIn("solved", [args["status"] for args in desk.named("helpdesk_set_ticket_status")])
-        self.assertEqual(money_names(desk), ["payments_refund_line"])
+        self.assertNotIn("solved", [args["status"] for args in desk.named("helpdesk_set_status")])
+        self.assertEqual(money_names(desk), ["payments_refund"])
 
     def test_a_refused_credit_is_not_reported_as_a_credit(self):
         desk = Refusing(ticket=ticket("I got this fleece as a gift and I'd like cash back please. It's unused."),

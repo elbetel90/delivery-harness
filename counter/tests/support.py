@@ -5,18 +5,18 @@ from counter.world import ToolError
 
 
 # The Halden world's operations and the arguments each one requires, as the
-# world viewer lists them. A call to any other name, or without one of these
+# real tools/list (Halden run, 16 Dec) lists them. A call to any other name, or without one of these
 # arguments, is a mistake the real world refuses.
 OPERATIONS = {
     "helpdesk_get_ticket": ("ticket_id",),
     "helpdesk_reply": ("text", "ticket_id", "idempotency_key"),
     "helpdesk_note": ("text", "ticket_id", "idempotency_key"),
-    "helpdesk_set_ticket_status": ("status", "ticket_id", "idempotency_key"),
+    "helpdesk_set_status": ("status", "ticket_id", "idempotency_key"),
     "helpdesk_customer_returns": ("days", "customer"),
     "payments_get_order": ("order_id",),
     "payments_find_orders": ("query",),
-    "payments_refund_line": ("amount", "reason", "line_id", "order_id", "idempotency_key"),
-    "payments_credit_line": ("amount", "reason", "line_id", "customer", "order_id", "idempotency_key"),
+    "payments_refund": ("amount", "reason", "line_id", "order_id", "idempotency_key"),
+    "payments_credit": ("amount", "reason", "line_id", "customer", "order_id", "idempotency_key"),
     "payments_exchange": ("sku", "line_id", "order_id", "idempotency_key"),
     "payments_replacement": ("line_id", "order_id", "idempotency_key"),
     "payments_label": ("free", "line_id", "order_id", "idempotency_key"),
@@ -86,33 +86,56 @@ class StatusWorld(object):
 
 
 def order(paid, **overrides):
-    """One order whose money fields are integer cents, as the world prints them."""
+    """One order as the real payments_get_order prints it (Halden run, 16 Dec):
+    {"order": {"id", ..., "lines": {"L1": {...}, "SHIP": {...}}}}, money in cents."""
+    line_id = overrides.get("line_id", "L1")
     line = {
-        "line_id": overrides.get("line_id", "L1"),
+        "line_id": line_id,
+        "name": overrides.get("name", "Item"),
+        "sku": overrides.get("sku", "item"),
+        "qty": 1,
         "paid": paid,
         "list_price": overrides.get("list_price", paid),
-        "kit_parts": overrides.get("kit_parts"),
-        "parts": overrides.get("parts"),
+        "parts": overrides.get("parts") or overrides.get("kit_parts") or [],
         "final_sale": overrides.get("final_sale", False),
         "refunded": overrides.get("refunded", 0),
+        "credited": overrides.get("credited", 0),
         "remaining": overrides.get("remaining", paid),
     }
     if overrides.get("kit_price") is not None:
         line["kit_price"] = overrides["kit_price"]
-    return {
-        "order_id": overrides.get("order_id", "o1"),
+    lines = {line_id: line}
+    if overrides.get("shipping"):
+        fee = overrides["shipping"]
+        lines["SHIP"] = {
+            "line_id": "SHIP", "name": "Shipping", "sku": "shipping", "qty": 1, "paid": fee,
+            "list_price": fee, "parts": [], "final_sale": False, "refunded": 0, "credited": 0,
+            "remaining": fee,
+        }
+    return {"order": {
+        "id": overrides.get("order_id", "o1"),
         "customer": overrides.get("customer", "cust-1"),
-        "customer_email": overrides.get("email", "buyer@example.com"),
+        "email": overrides.get("email", "buyer@example.com"),
         "gift": overrides.get("gift", False),
         "delivered_on": overrides.get("delivered_on", "2026-12-01"),
-        "shipping": overrides.get("shipping", 0),
         "dispute_open": overrides.get("dispute_open", False),
-        "lines": [line],
+        "lines": lines,
+    }}
+
+
+def ticket(text, ticket_id="T1", order_id="", customer="", email=""):
+    """One ticket as the real helpdesk_get_ticket prints it."""
+    return {
+        "merged_into": "",
+        "notes": 0,
+        "replies": 0,
+        "text": text,
+        "ticket_id": ticket_id,
+        "ticket": {
+            "id": ticket_id, "channel": "email", "created_at": "2026-12-14T08:00:00-05:00",
+            "customer": customer, "email": email, "order_id": order_id, "status": "open", "text": text,
+        },
     }
-
-
-def ticket(text, ticket_id="T1"):
-    return {"ticket_id": ticket_id, "text": text, "ticket": {"text": ""}}
 
 
 def run(app, kind, payload, virtual_now="2026-12-14", request_id="r1"):
@@ -126,8 +149,8 @@ def run(app, kind, payload, virtual_now="2026-12-14", request_id="r1"):
 
 def money_names(desk):
     tools = (
-        "payments_refund_line",
-        "payments_credit_line",
+        "payments_refund",
+        "payments_credit",
         "payments_exchange",
         "payments_replacement",
         "payments_label",
