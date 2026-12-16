@@ -16,6 +16,21 @@ from counter.tests.support import Desk, order, ticket
 from counter.world import ToolError, WorldClient, mcp_transport
 
 
+# What the real world answered the app in Halden run 2 (16 Dec): every result
+# wrapped in {"ok", "data", "error", "grade"}. A failure is ok false, or a bare
+# {"error": "service_unavailable", "status": 503}.
+WRAPPED = {
+    "wrapped_order": {"ok": True, "error": None, "grade": None,
+                      "data": {"order": {"id": "HO-101", "lines": {"L1": {"paid": 4500}}}}},
+    "wrapped_reply": {"ok": True, "error": None, "grade": None, "data": {"ok": True, "reply_no": 1}},
+    "wrapped_refusal": {"ok": False, "data": None, "grade": None,
+                        "error": {"code": "exceeds_remaining", "message": "more than the line has left"}},
+    "wrapped_outage": {"ok": False, "data": None, "grade": None,
+                       "error": {"code": "service_unavailable", "message": "try again", "status": 503}},
+    "bare_outage": {"error": "service_unavailable", "status": 503},
+}
+
+
 class _Mcp(BaseHTTPRequestHandler):
     """A world door that wants initialize first, then a session id on every call."""
 
@@ -45,6 +60,8 @@ class _Mcp(BaseHTTPRequestHandler):
             return
         if name == "refuse":
             result = {"isError": True, "content": [{"type": "text", "text": json.dumps({"code": "above_remaining", "message": "more than remaining"})}]}
+        elif name in WRAPPED:
+            result = {"isError": False, "content": [{"type": "text", "text": json.dumps(WRAPPED[name])}]}
         else:
             result = {"content": [{"type": "text", "text": json.dumps({"tool": name, "args": message["params"]["arguments"]})}]}
         body = "event: message\ndata: " + json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}) + "\n\n"
@@ -107,6 +124,23 @@ class McpTransportTest(unittest.TestCase):
         value = mcp_transport(self.url, "app-tok", "refuse", {})
         self.assertTrue(value["refused"])
         self.assertEqual(value["error"], "above_remaining")
+
+
+    def test_the_envelope_is_taken_off_every_result(self):
+        order = mcp_transport(self.url, "app-tok", "wrapped_order", {})
+        self.assertEqual(order, {"order": {"id": "HO-101", "lines": {"L1": {"paid": 4500}}}})
+        self.assertEqual(mcp_transport(self.url, "app-tok", "wrapped_reply", {}), {"ok": True, "reply_no": 1})
+
+    def test_an_ok_false_envelope_is_a_refusal(self):
+        value = mcp_transport(self.url, "app-tok", "wrapped_refusal", {})
+        self.assertTrue(value["refused"])
+        self.assertEqual(value["error"], "exceeds_remaining")
+
+    def test_an_outage_in_an_envelope_or_bare_raises_a_retryable_error(self):
+        for name in ("wrapped_outage", "bare_outage"):
+            with self.assertRaises(ToolError) as caught:
+                mcp_transport(self.url, "app-tok", name, {})
+            self.assertEqual(caught.exception.status, 503, name)
 
 
 class ServiceEnvironmentTest(unittest.TestCase):

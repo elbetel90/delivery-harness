@@ -65,6 +65,21 @@ class Store(object):
             return self._get("SELECT row FROM approvals WHERE approval_id = ?", approval_id)
         return self.by_approval.get(approval_id)
 
+    def approval_by_ticket(self, ticket_id):
+        """The approval asked for this ticket, when a decision does not carry its id."""
+        if not ticket_id:
+            return None
+        prefix = "%s:" % ticket_id
+        if self.path:
+            return self._get(
+                "SELECT row FROM approvals WHERE key LIKE ? AND key LIKE '%:approval' ORDER BY rowid DESC",
+                prefix.replace("%", "") + "%",
+            )
+        for key in sorted(self.approvals, reverse=True):
+            if key.startswith(prefix) and key.endswith(":approval"):
+                return self.approvals[key]
+        return None
+
     def add_approval(self, key, approval_id, ticket_id, line_id, amount, summary, policy_version, context=None):
         row = {
             "idempotency_key": key,

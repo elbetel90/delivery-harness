@@ -9,9 +9,10 @@ from counter.cents import from_cents
 from counter.helpdesk import DeadlineError
 from counter.kinds import HALDEN_DELIVERY_KINDS
 from counter.store import Store
-from counter.world import ToolError
+from counter.world import ToolError, unwrap
 from returns.decide import decide
 from returns.extract import extract
+from returns.money import money
 from returns.render import SIGNATURE, render
 
 _MONEY = (
@@ -87,10 +88,10 @@ def handle_approval(app, body):
     data = body.get("payload") or {}
     if not isinstance(data, dict):
         data = {}
-    link = app.store.approval_by_id(data.get("approval_id"))
+    link = _approval_link(app, data)
     if link is None:
         return _result("rejected", "unknown approval", None)
-    event_id = data.get("event_id")
+    event_id = data.get("event_id") or data.get("webhook_id")
     if event_id and link.get("event_id") == event_id and link.get("done"):
         return _result("handled", "already recorded", None)
     if event_id:
@@ -98,9 +99,49 @@ def handle_approval(app, body):
         app.store.save_approval(link)
     if link.get("done"):
         return _result("handled", "already recorded", None)
-    if data.get("decision") != "approved":
+    if not _approved(data):
         return _reject_approval(app, link)
     return _pay_approval(app, link)
+
+
+_APPROVED = ("approved", "approve", "accepted", "granted", "yes")
+
+
+def _approved(data):
+    """approval.decided says approved in decision, status, outcome or result, or approved: true."""
+    if data.get("approved") is True:
+        return True
+    nested = data.get("approval") if isinstance(data.get("approval"), dict) else {}
+    for source in (data, nested):
+        for name in ("decision", "status", "outcome", "result", "state"):
+            value = source.get(name)
+            if isinstance(value, str) and value.strip().lower() in _APPROVED:
+                return True
+        if source.get("approved") is True:
+            return True
+    return False
+
+
+def _approval_link(app, data):
+    """The approval this decision is about: by its id (approval_id, under approval, or id),
+    else by the ticket it was asked for (ticket_id, or a subject naming the ticket)."""
+    nested = data.get("approval") if isinstance(data.get("approval"), dict) else {}
+    for value in (data.get("approval_id"), nested.get("approval_id"), nested.get("id"), data.get("id"),
+                  data.get("request_id")):
+        if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip():
+            link = app.store.approval_by_id(str(value))
+            if link is not None:
+                return link
+    for source in (data, nested):
+        ticket_id = source.get("ticket_id")
+        if not ticket_id and isinstance(source.get("subject"), str):
+            words = source["subject"].replace(":", " ").split()
+            ticket_id = words[-1] if words else None
+        if isinstance(ticket_id, str) and ticket_id.strip():
+            link = app.store.approval_by_ticket(ticket_id.strip())
+            if link is not None:
+                return link
+    return None
 
 
 def health_body():
@@ -136,8 +177,36 @@ def _ticket(app, body, payload, ticket_id):
         "order_id": (order or {}).get("order_id") or payload.get("order_id") or "",
         "customer": (order or {}).get("customer") or (order or {}).get("customer_email") or "",
         "reason": ", ".join(decision.clauses) if getattr(decision, "clauses", None) else "returns policy",
+        "line_remaining": (line or {}).get("remaining"),
+        "ship_line_id": (order or {}).get("ship_line_id") or "",
+        "ship_remaining": (order or {}).get("ship_remaining") or "0",
     }
     return _perform(app, ticket_id, line_id, decision, version, context)
+
+
+def _pay(app, kind, ticket_id, line_id, amount, context):
+    """Refund or credit, the item line first. Shipping (R5) has its own SHIP line in
+    the world, and a line never takes more than it has left, so what does not fit
+    on the item line goes on the SHIP line."""
+    pay = payments.refund if kind == "refund" else payments.credit
+    context = context or {}
+    total = money(amount)
+    room = context.get("line_remaining")
+    ship_line = context.get("ship_line_id") or ""
+    if room is None or not ship_line or ship_line == line_id or total <= money(room):
+        return pay(app.store, app.world, ticket_id, line_id, amount, context)
+    ship_part = min(total - money(room), money(context.get("ship_remaining") or "0"))
+    if ship_part <= 0:
+        return pay(app.store, app.world, ticket_id, line_id, amount, context)
+    item_part = total - ship_part
+    first = pay(app.store, app.world, ticket_id, line_id, format(item_part, "f"), context)
+    if payments.refused(first):
+        return first
+    shipping_context = dict(context, reason="R5 shipping refund")
+    second = pay(app.store, app.world, ticket_id, ship_line, format(ship_part, "f"), shipping_context)
+    if payments.refused(second):
+        return second
+    return first
 
 
 def _refused(app, ticket_id, line_id, result):
@@ -200,7 +269,7 @@ def _perform(app, ticket_id, line_id, decision, version, context):
         helpdesk.note(app.world, ticket_id, line_id, reply)
         return _result("deferred", "deferred", reply)
     if kind == "refund":
-        result = payments.refund(app.store, app.world, ticket_id, line_id, decision.amount, context)
+        result = _pay(app, "refund", ticket_id, line_id, decision.amount, context)
         if payments.refused(result):
             return _refused(app, ticket_id, line_id, result)
         reply = render(decision)
@@ -208,7 +277,7 @@ def _perform(app, ticket_id, line_id, decision, version, context):
         helpdesk.set_status(app.world, ticket_id, line_id, "solved")
         return _result("handled", "refund", reply)
     if kind == "credit":
-        result = payments.credit(app.store, app.world, ticket_id, line_id, decision.amount, context)
+        result = _pay(app, "credit", ticket_id, line_id, decision.amount, context)
         if payments.refused(result):
             return _refused(app, ticket_id, line_id, result)
         reply = render(decision)
@@ -222,7 +291,7 @@ def _replace(app, ticket_id, line_id, decision, version, context):
     result = payments.replacement(app.store, app.world, ticket_id, line_id, context)
     detail = result.get("detail", result)
     if payments.out_of_stock(detail):
-        paid_back = payments.refund(app.store, app.world, ticket_id, line_id, decision.fallback_amount, context)
+        paid_back = _pay(app, "refund", ticket_id, line_id, decision.fallback_amount, context)
         if payments.refused(paid_back):
             return _refused(app, ticket_id, line_id, paid_back)
         paid = app.decider(
@@ -253,14 +322,7 @@ def _replace(app, ticket_id, line_id, decision, version, context):
 def _pay_approval(app, link):
     if link.get("done"):
         return _result("handled", "already recorded", None)
-    result = payments.refund(
-        app.store,
-        app.world,
-        link["ticket_id"],
-        link["line_id"],
-        link["amount"],
-        link.get("context") or {},
-    )
+    result = _pay(app, "refund", link["ticket_id"], link["line_id"], link["amount"], link.get("context") or {})
     if payments.refused(result):
         link["done"] = True
         app.store.save_approval(link)
@@ -291,15 +353,15 @@ def _resolve_order(app, payload, found, ticket=None):
     held = _ticket_fields(ticket)
     order_id = payload.get("order_id") or held.get("order_id")
     if isinstance(order_id, str) and order_id.strip():
-        loaded = app.world.call("payments_get_order", {"order_id": order_id})
+        loaded = unwrap(app.world.call("payments_get_order", {"order_id": order_id}))
         mapped = map_order(_unwrap_order(loaded))
         return mapped, _pick_line(mapped)
     email = found.get("email") or held.get("email") or held.get("customer")
     if email:
-        loaded = app.world.call("payments_find_orders", {"query": email})
+        loaded = unwrap(app.world.call("payments_find_orders", {"query": email}))
         order = _first_order(loaded)
         if isinstance(order, str):
-            order = _unwrap_order(app.world.call("payments_get_order", {"order_id": order}))
+            order = _unwrap_order(unwrap(app.world.call("payments_get_order", {"order_id": order})))
         if order is None:
             return None, None
         mapped = map_order(order)
@@ -342,10 +404,15 @@ def map_order(order):
                      for key, value in raw_lines.items() if isinstance(value, dict)]
     lines = []
     shipping = order.get("shipping")
+    ship_line_id = ""
+    ship_remaining = None
     for raw in raw_lines:
         if str(raw.get("line_id")).upper() == "SHIP" or raw.get("sku") == "shipping":
             if shipping is None:
                 shipping = raw.get("paid") or 0
+            ship_line_id = raw.get("line_id") or "SHIP"
+            left = raw.get("remaining")
+            ship_remaining = left if left is not None else (raw.get("paid") or 0)
             continue
         lines.append(_map_line(raw))
     if shipping is None:
@@ -357,6 +424,8 @@ def map_order(order):
         "gift": bool(order.get("gift")),
         "delivered_on": order.get("delivered_on") or order.get("delivery_date"),
         "shipping": from_cents(shipping),
+        "ship_line_id": ship_line_id,
+        "ship_remaining": from_cents(ship_remaining) if ship_remaining is not None else "0",
         "open_dispute": bool(order.get("dispute_open") if "dispute_open" in order else order.get("open_dispute")),
         "lines": lines,
     }
@@ -475,8 +544,10 @@ def _first_order(loaded):
             rows = loaded.get(name)
             if isinstance(rows, list) and rows:
                 first = rows[0]
-                if isinstance(first, dict) and "lines" not in first and first.get("order_id"):
-                    return first["order_id"]
+                if isinstance(first, dict) and "lines" not in first:
+                    found = first.get("order_id") or first.get("id")
+                    if found:
+                        return found
                 return first
         if "lines" in loaded:
             return loaded
