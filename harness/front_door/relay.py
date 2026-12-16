@@ -42,7 +42,87 @@ class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _default_open():
-    return urllib.request.build_opener(_RefuseRedirect).open
+    return _KeepAliveOpen()
+
+
+class _KeepAliveResponse(object):
+    def __init__(self, status, headers, body):
+        self.status = status
+        self.headers = headers
+        self._body = body
+
+    def read(self):
+        return self._body
+
+    def close(self):
+        return None
+
+
+class _KeepAliveOpen(object):
+    """POST over one kept-open HTTPS connection. A fresh TCP and TLS handshake to
+    Sim Hours costs about half a second, and each relay item needs an ack and a
+    reply. Redirects are refused, as before. A connection the server dropped is
+    reopened once, only when the request never got an answer."""
+
+    def __init__(self):
+        self._connection = None
+        self._where = None
+
+    def __call__(self, request, timeout=None):
+        import http.client
+        import io
+        import ssl
+        import urllib.error
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(request.full_url)
+        where = (parts.hostname, parts.port or 443)
+        path = parts.path or "/"
+        if parts.query:
+            path += "?" + parts.query
+        headers = dict(request.header_items())
+        headers.setdefault("Connection", "keep-alive")
+        for attempt in (0, 1):
+            if self._connection is None or self._where != where:
+                self._close()
+                self._connection = http.client.HTTPSConnection(
+                    where[0], where[1], timeout=timeout, context=ssl.create_default_context())
+                self._where = where
+            reused = self._connection.sock is not None
+            if self._connection.sock is not None:
+                self._connection.sock.settimeout(timeout)
+            else:
+                self._connection.timeout = timeout
+            try:
+                self._connection.request("POST", path, body=request.data, headers=headers)
+                response = self._connection.getresponse()
+                body = response.read()
+            except (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionResetError,
+                    BrokenPipeError) as exc:
+                self._close()
+                if attempt == 0 and reused:
+                    continue
+                raise urllib.error.URLError(exc)
+            except Exception:
+                self._close()
+                raise
+            if response.getheader("Connection", "").lower() == "close":
+                self._close()
+            if 300 <= response.status < 400:
+                raise urllib.error.HTTPError(request.full_url, response.status, "redirect refused",
+                                             response.headers, io.BytesIO(body))
+            if response.status >= 400:
+                raise urllib.error.HTTPError(request.full_url, response.status, response.reason,
+                                             response.headers, io.BytesIO(body))
+            return _KeepAliveResponse(response.status, response.headers, body)
+
+    def _close(self):
+        if self._connection is not None:
+            try:
+                self._connection.close()
+            except Exception:
+                pass
+        self._connection = None
 
 
 def _clamp_wait(wait_s):
@@ -394,7 +474,7 @@ def run(environ=None, transport=None, registry=None, rounds=None):
     replies = None
     if transport is None:
         transport = _open_transport(environ, key)
-        replies = _LockedTransport(_open_transport(environ, key))
+        replies = _PerThreadTransport(lambda: _open_transport(environ, key))
     if registry is None:
         registry = build_registry()
     memory = AnswerMemory(load_config(environ).database_url)
@@ -439,6 +519,28 @@ class _LockedTransport(object):
     def reply(self, message_id, output=None, error=None):
         with self._lock:
             return self._inner.reply(message_id, output=output, error=error)
+
+
+class _PerThreadTransport(object):
+    """Each pool thread acks and replies on its own session and connection, so a
+    slow reply for one item does not hold up the ack of the next."""
+
+    def __init__(self, make):
+        self._make = make
+        self._local = threading.local()
+
+    def _own(self):
+        transport = getattr(self._local, "transport", None)
+        if transport is None:
+            transport = self._make()
+            self._local.transport = transport
+        return transport
+
+    def inbox_ack(self, message_id):
+        return self._own().inbox_ack(message_id)
+
+    def reply(self, message_id, output=None, error=None):
+        return self._own().reply(message_id, output=output, error=error)
 
 
 class AnswerMemory(object):
