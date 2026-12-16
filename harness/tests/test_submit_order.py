@@ -80,6 +80,37 @@ class SubmitOrderTest(unittest.TestCase):
             connection.close()
             os.unlink(path)
 
+    def test_the_same_order_id_in_a_new_run_is_a_new_order(self):
+        """Every Halden Trail run sends halden-order-1: a new run must build again."""
+        from harness.front_door.order_status import order_status
+        from harness.front_door.submit_order import world_order_id
+
+        connection, path = self._database()
+        try:
+            first = submit_order(_order(order_id="halden-order-1", run_id="run-a"), connection)
+            connection.execute("UPDATE orders SET state = 'live' WHERE order_id = 'halden-order-1'")
+            second = submit_order(_order(order_id="halden-order-1", run_id="run-b"), connection)
+            again = submit_order(_order(order_id="halden-order-1", run_id="run-b"), connection)
+            self.assertNotEqual(second["product_id"], first["product_id"])
+            self.assertEqual(again, second)
+            rows = connection.execute(
+                "SELECT order_id, run_id, world_order_id, state FROM orders ORDER BY rowid"
+            ).fetchall()
+            self.assertEqual([row["run_id"] for row in rows], ["run-a", "run-b"])
+            self.assertEqual({row["world_order_id"] for row in rows}, {"halden-order-1"})
+            key = rows[1]["order_id"]
+            self.assertEqual(key, "halden-order-1@run-b")
+            self.assertEqual(world_order_id(connection, key), "halden-order-1")
+            jobs = connection.execute("SELECT order_id, job_type FROM jobs ORDER BY id").fetchall()
+            self.assertEqual([(job["order_id"], job["job_type"]) for job in jobs],
+                             [("halden-order-1", "discover"), (key, "discover")])
+            stored = connection.execute("SELECT COUNT(*) AS n FROM runs").fetchone()["n"]
+            self.assertEqual(stored, 2)
+            self.assertEqual(order_status({"order_id": "halden-order-1"}, connection)["state"], "queued")
+        finally:
+            connection.close()
+            os.unlink(path)
+
     def test_refused_order_is_an_object(self):
         result = submit_order_tool({})
         self.assertIs(result["accepted"], False)

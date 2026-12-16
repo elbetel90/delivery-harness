@@ -97,15 +97,14 @@ def _accept(connection, arguments):
     world = arguments["world"]
     kind = arguments["kind"]
     order_id = arguments["order_id"]
+    run_id = arguments["run_id"]
     connection.execute("BEGIN IMMEDIATE")
     try:
-        existing = connection.execute(
-            "SELECT product_id FROM orders WHERE order_id = ?",
-            (order_id,),
-        ).fetchone()
+        existing = _same_order(connection, order_id, run_id)
         if existing is not None:
             connection.execute("ROLLBACK")
             return _accepted(existing["product_id"])
+        key = _order_key(connection, order_id, run_id)
         if kind == "new_product":
             product_id = str(uuid.uuid4())
             connection.execute(
@@ -119,26 +118,25 @@ def _accept(connection, arguments):
         _store_run(connection, arguments, world)
         connection.execute(
             "INSERT INTO orders ("
-            "order_id, run_id, kind, product_id, client_name, request_text, state, accepted_at"
-            ") VALUES (?, ?, ?, ?, ?, ?, 'queued', ?)",
+            "order_id, run_id, kind, product_id, client_name, request_text, state, accepted_at, "
+            "world_order_id"
+            ") VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?)",
             (
-                order_id,
+                key,
                 arguments["run_id"],
                 kind,
                 product_id,
                 arguments["client_name"],
                 arguments["request_text"],
                 _now(),
+                order_id,
             ),
         )
-        enqueue(connection, order_id, job_type, commit=False)
+        enqueue(connection, key, job_type, commit=False)
         connection.execute("COMMIT")
     except sqlite3.IntegrityError:
         connection.execute("ROLLBACK")
-        existing = connection.execute(
-            "SELECT product_id FROM orders WHERE order_id = ?",
-            (order_id,),
-        ).fetchone()
+        existing = _same_order(connection, order_id, run_id)
         if existing is None:
             raise
         return _accepted(existing["product_id"])
@@ -149,10 +147,38 @@ def _accept(connection, arguments):
         "info",
         event="submit_order",
         order_id=order_id,
+        order_key=key,
+        run_id=run_id,
         product_id=product_id,
         expires_at=world["expires_at"],
     )
     return _accepted(product_id)
+
+
+def _same_order(connection, order_id, run_id):
+    """A repeat is the same order id in the same run. Another run's order is not one."""
+    return connection.execute(
+        "SELECT product_id FROM orders "
+        "WHERE COALESCE(world_order_id, order_id) = ? AND run_id = ?",
+        (order_id, run_id),
+    ).fetchone()
+
+
+def _order_key(connection, order_id, run_id):
+    """The world's id when it is free, else the id scoped to its run."""
+    taken = connection.execute("SELECT 1 FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+    if taken is None:
+        return order_id
+    return "%s@%s" % (order_id, run_id)
+
+
+def world_order_id(connection, key):
+    """The order id the world knows for this harness order key."""
+    row = connection.execute(
+        "SELECT COALESCE(world_order_id, order_id) AS world FROM orders WHERE order_id = ?",
+        (key,),
+    ).fetchone()
+    return row["world"] if row is not None else key
 
 
 def _accepted(product_id):

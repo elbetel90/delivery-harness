@@ -39,7 +39,8 @@ def _read(connection, order_id):
         "SELECT orders.state, orders.stage, orders.note, orders.release_snapshot, "
         "runs.factory_token, runs.app_token "
         "FROM orders LEFT JOIN runs ON runs.run_id = orders.run_id "
-        "WHERE orders.order_id = ?",
+        "WHERE COALESCE(orders.world_order_id, orders.order_id) = ? "
+        "ORDER BY orders.accepted_at DESC, orders.rowid DESC LIMIT 1",
         (order_id,),
     ).fetchone()
     if row is None:
