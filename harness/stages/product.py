@@ -1,0 +1,523 @@
+"""Build one product into its own repository.
+
+The checkout sits outside this tree. Each stage opens an issue and commits
+with the issue id and the run id. Pi's first message is the stage task.
+The mold is a file in the checkout. The implement stage writes the Python
+packages the example tests import. A tree that fails those tests is not
+replaced, and the order stops.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from decimal import Decimal
+from pathlib import Path
+
+from harness.config import load_config
+from harness.migrate import apply, connect
+from harness.stages.adapter import StageTimeout, record_evidence, run_child
+from harness.stages.commit import CommitRejected, stage_commit
+from harness.stages.repos import create_product_repo, select_host
+from harness.stages.sequence import run_build
+
+REPO = Path(__file__).resolve().parents[2]
+PACKAGES = ("counter", "returns")
+TASKS = {
+    "analyse": (
+        "Read mold.json. Write what the product must do in stages/analyse.txt. "
+        "Stay inside this directory."
+    ),
+    "plan": (
+        "Read mold.json. Write the build steps in stages/plan.txt. "
+        "Stay inside this directory."
+    ),
+    "implement": (
+        "Read mold.json, layout.txt, and the test modules already in this directory. "
+        "Implement the Python packages named counter and returns that those tests import. "
+        "Do not change files under a tests directory. "
+        "Stay inside this directory."
+    ),
+    "evaluate": (
+        "Read mold.json. Note the checks in stages/evaluate.txt. "
+        "Stay inside this directory."
+    ),
+}
+FIX_TASK = (
+    "Read mold.json and stages/check.txt. "
+    "Fix the Python packages so the tests pass. "
+    "Do not change files under a tests directory. "
+    "Stay inside this directory."
+)
+IMPLEMENT_ATTEMPTS = 3
+LAYOUT = (
+    "Packages to implement, besides the tests that are already here:\n"
+    "counter: cents, env, helpdesk, kinds, payments, pipeline, server, store, teamchat, world\n"
+    "returns: decide, decision, extract, money, render, versions\n"
+)
+
+
+def build_product(
+    connection,
+    order_id,
+    host,
+    work_root,
+    environ=None,
+    checker=None,
+    app_root=None,
+    timeout=None,
+    plugin_dir=None,
+):
+    """Run the four stages in a checkout of the product repo."""
+    order = _order(connection, order_id)
+    if order["state"] != "building":
+        raise ValueError("build starts from building")
+    _outside(work_root, REPO)
+    source = dict(os.environ if environ is None else environ)
+    source.pop("HARNESS_BUILD_CMD", None)
+    if plugin_dir is not None:
+        source["ROUTED_HARNESS_POLICY"] = str(plugin_dir)
+    elif not source.get("ROUTED_HARNESS_POLICY"):
+        candidate = Path.home() / "projs/10-academy/routed-harness/policy"
+        if (candidate / "extension.mjs").is_file():
+            source["ROUTED_HARNESS_POLICY"] = str(candidate)
+    limit = int(timeout if timeout is not None else source.get("HARNESS_STAGE_TIMEOUT") or 600)
+    check = checker if checker is not None else examples_pass
+    packages = Path(app_root) if app_root is not None else REPO
+    repo_url = _repo_url(connection, order["product_id"])
+    if not repo_url:
+        repo_url = create_product_repo(connection, order["product_id"], host)
+    if hasattr(host, "bind"):
+        host.bind(order["product_id"], repo_url)
+    dest = Path(work_root) / "products" / order["product_id"]
+    _outside(dest, REPO)
+    host.working_copy(order["product_id"], dest, repo_url)
+    _identity(dest)
+    _write_mold(connection, order, dest)
+    state = {"fallback": False, "commit": None}
+
+    def adapter(context):
+        return _stage(
+            connection,
+            dest,
+            context,
+            source,
+            limit,
+            check,
+            packages,
+            plugin_dir,
+            state,
+        )
+
+    result = run_build(connection, order_id, adapter, issue_host=host)
+    result["checkout"] = str(dest)
+    result["fallback"] = state["fallback"]
+    result["commit"] = state["commit"]
+    if _has_commit(dest):
+        _publish(host, dest)
+    return result
+
+
+def examples_pass(checkout, timeout=180):
+    """Run the example modules that live in the checkout. This process does not import them."""
+    ok, _report = example_report(checkout, timeout)
+    return ok
+
+
+def example_report(checkout, timeout=180):
+    """Return whether the example modules passed, and their captured output."""
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "PYTHONPATH": str(checkout),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "unittest",
+            "counter.tests.test_pipeline",
+            "returns.tests.test_policy",
+        ],
+        cwd=str(checkout),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    report = ((completed.stdout or "") + "\n" + (completed.stderr or "")).strip()
+    secret = os.environ.get("OPENROUTER_API_KEY") or ""
+    if secret:
+        report = report.replace(secret, "")
+    return completed.returncode == 0, report[-6000:]
+
+
+def main(argv):
+    """harness product-build <order_id>. Prints the checkout, not credentials."""
+    if len(argv) != 1 or not str(argv[0]).strip():
+        print("usage: python -m harness product-build <order_id>", file=sys.stderr)
+        return 1
+    database = load_config(os.environ).database_url
+    if not database:
+        print("database is not configured", file=sys.stderr)
+        return 1
+    work = os.environ.get("HARNESS_WORK_DIR") or str(
+        Path.home() / ".cache" / "delivery-harness"
+    )
+    root = os.environ.get("HARNESS_REPO_ROOT") or str(REPO / "repos")
+    connection = connect(database)
+    apply(connection)
+    try:
+        try:
+            result = build_product(
+                connection,
+                argv[0],
+                select_host(os.environ, root),
+                work,
+            )
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+    finally:
+        connection.close()
+    print("checkout: %s" % result["checkout"])
+    print("state: %s" % result["state"])
+    print("fallback: %s" % ("yes" if result["fallback"] else "no"))
+    if result.get("commit"):
+        print("commit: %s" % result["commit"])
+    return 0 if result["state"] == "testing" else 1
+
+
+def _stage(connection, dest, context, source, timeout, checker, app_root, plugin_dir, state):
+    stage = context["stage"]
+    task = TASKS.get(stage, "Read mold.json. Stay inside this directory.")
+    specs = stage == "implement" and checker is examples_pass
+    if specs:
+        _place_specs(app_root, dest)
+        _write_layout(dest)
+    attempts = IMPLEMENT_ATTEMPTS if specs else 1
+    child = _blank()
+    passed = False
+    for _attempt in range(attempts):
+        print("stage %s starting" % stage, flush=True)
+        try:
+            child = run_child(
+                context["product_id"],
+                stage,
+                dest,
+                environ=source,
+                timeout=timeout,
+                plugin_dir=plugin_dir,
+                prompt=task,
+            )
+        except (OSError, ValueError, StageTimeout):
+            child = _blank()
+        print(
+            "stage %s child harness=%s model=%s outcome=%s"
+            % (stage, child.get("harness"), child.get("model"), child.get("outcome")),
+            flush=True,
+        )
+        if child["decision"] is not None:
+            record_evidence(
+                connection,
+                context["product_id"],
+                stage,
+                child["decision"],
+                child["tokens"],
+            )
+        if specs:
+            _place_specs(app_root, dest)
+            ok, report = example_report(dest)
+            if str(child.get("outcome")) == "0" and ok:
+                passed = True
+                break
+            _write_check(dest, report)
+            task = FIX_TASK
+            print("stage implement checks failed", flush=True)
+            continue
+        passed = str(child.get("outcome")) == "0"
+        break
+    if stage == "implement" and not specs:
+        passed = passed and bool(checker(dest))
+    if not passed:
+        return _failed(child)
+    leftover = dest / "stages" / "check.txt"
+    if leftover.is_file():
+        leftover.unlink()
+    _issue_file(dest, context)
+    _note(dest, stage, context["run_id"])
+    _add(dest)
+    try:
+        stage_commit(dest, "record %s" % stage, context["issue_id"], context["run_id"])
+    except CommitRejected as exc:
+        if "nothing to commit" not in str(exc) and "no changes added" not in str(exc):
+            raise
+    sha = _sha(dest)
+    state["commit"] = sha
+    print("stage %s commit %s" % (stage, sha), flush=True)
+    child["outcome"] = "0"
+    child["commit"] = sha
+    return child
+
+
+def _failed(child):
+    failed = dict(child)
+    failed["outcome"] = "1"
+    failed["commit"] = None
+    return failed
+
+
+def _blank():
+    return {
+        "outcome": "1",
+        "harness": "pi",
+        "model": "unrecorded",
+        "tokens": 0,
+        "cost": Decimal("0"),
+        "time": "0ms",
+        "decision": None,
+        "error": "stage child failed",
+    }
+
+
+def _issue_file(dest, context):
+    folder = dest / "issues"
+    folder.mkdir(exist_ok=True)
+    path = folder / ("%s.md" % context["issue_id"])
+    if path.is_file():
+        return
+    title = "%s %s %s" % (context["product_id"], context["stage"], context["run_id"])
+    path.write_text(title + "\n\n" + context["prompt"])
+
+
+def _note(dest, stage, run_id):
+    path = dest / "stages" / ("%s.txt" % stage)
+    if path.is_file():
+        return
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("stage %s\nrun %s\n" % (stage, run_id))
+
+
+def _place_specs(app_root, dest):
+    """Copy the example tests into the checkout. Implementation modules stay out."""
+    root = Path(app_root)
+    for name in PACKAGES:
+        source = root / name / "tests"
+        if not source.is_dir():
+            raise ValueError("example tests are missing")
+        package = dest / name
+        package.mkdir(parents=True, exist_ok=True)
+        init = package / "__init__.py"
+        if not init.is_file():
+            init.write_text("")
+        target = package / "tests"
+        if target.exists():
+            shutil.rmtree(str(target))
+        shutil.copytree(
+            str(source),
+            str(target),
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".env"),
+        )
+
+
+def _write_layout(dest):
+    path = dest / "layout.txt"
+    if not path.is_file():
+        path.write_text(LAYOUT)
+
+
+def _write_check(dest, report):
+    folder = dest / "stages"
+    folder.mkdir(exist_ok=True)
+    (folder / "check.txt").write_text(report or "checks failed\n")
+
+
+def _copy_known_app(app_root, dest):
+    for name in PACKAGES:
+        source = Path(app_root) / name
+        if not source.is_dir():
+            raise ValueError("known app is missing")
+        target = dest / name
+        if target.exists():
+            shutil.rmtree(str(target))
+        shutil.copytree(
+            str(source),
+            str(target),
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".env"),
+        )
+
+
+def _write_mold(connection, order, dest):
+    row = connection.execute(
+        "SELECT current_mold_version FROM products WHERE product_id = ?",
+        (order["product_id"],),
+    ).fetchone()
+    rules = ""
+    decisions = ""
+    services = ""
+    success = ""
+    if row is not None and row["current_mold_version"]:
+        mold = connection.execute(
+            "SELECT rules, decisions, services, success_measures FROM mold_versions "
+            "WHERE product_id = ? AND version = ?",
+            (order["product_id"], row["current_mold_version"]),
+        ).fetchone()
+        if mold is not None:
+            rules = mold["rules"] or ""
+            decisions = mold["decisions"] or ""
+            services = mold["services"] or ""
+            success = mold["success_measures"] or ""
+    for secret in _secrets(connection, order["run_id"]):
+        if isinstance(secret, str) and secret:
+            rules = rules.replace(secret, "")
+            decisions = decisions.replace(secret, "")
+            services = services.replace(secret, "")
+            success = success.replace(secret, "")
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "mold.json").write_text(
+        json.dumps(
+            {
+                "decisions": _decode(decisions),
+                "rules": _decode(rules),
+                "services": services,
+                "success_measures": success,
+            },
+            sort_keys=True,
+            indent=2,
+        )
+    )
+
+
+def _decode(value):
+    if not isinstance(value, str) or value.strip() == "":
+        return value
+    try:
+        parsed = json.loads(value)
+    except ValueError:
+        return value
+    if isinstance(parsed, (dict, list)):
+        return parsed
+    return value
+
+
+def _secrets(connection, run_id):
+    if not run_id:
+        return []
+    row = connection.execute(
+        "SELECT factory_token, app_token, model_gateway_key FROM runs WHERE run_id = ?",
+        (run_id,),
+    ).fetchone()
+    if row is None:
+        return []
+    return [row["factory_token"], row["app_token"], row["model_gateway_key"]]
+
+
+def _order(connection, order_id):
+    row = connection.execute(
+        "SELECT order_id, state, product_id, run_id FROM orders WHERE order_id = ?",
+        (order_id,),
+    ).fetchone()
+    if row is None:
+        raise ValueError("order not found")
+    return {
+        "order_id": row["order_id"],
+        "state": row["state"],
+        "product_id": row["product_id"],
+        "run_id": row["run_id"],
+    }
+
+
+def _repo_url(connection, product_id):
+    row = connection.execute(
+        "SELECT repo_url FROM products WHERE product_id = ?",
+        (product_id,),
+    ).fetchone()
+    if row is None:
+        raise ValueError("product not found")
+    return row["repo_url"] or ""
+
+
+def _outside(path, root):
+    resolved = Path(path).resolve()
+    base = Path(root).resolve()
+    if resolved == base or base in resolved.parents:
+        raise ValueError("work directory must sit outside the harness tree")
+
+
+def _identity(repo):
+    email = subprocess.run(
+        ["git", "-C", str(repo), "config", "--get", "user.email"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if email.returncode == 0 and email.stdout.strip():
+        return
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.email", "harness@localhost"],
+        check=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.name", "delivery-harness"],
+        check=True,
+    )
+
+
+def _add(repo):
+    for path in Path(repo).rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(repo)
+        if ".git" in rel.parts or "__pycache__" in rel.parts:
+            continue
+        if path.name == ".env" or path.suffix in (".pem", ".key", ".pyc"):
+            continue
+        subprocess.run(
+            ["git", "-C", str(repo), "add", "--", str(rel)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+
+def _sha(repo):
+    completed = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return completed.stdout.strip()
+
+
+def _has_commit(repo):
+    completed = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return completed.returncode == 0
+
+
+def _publish(host, dest):
+    completed = subprocess.run(
+        ["git", "-C", str(dest), "rev-parse", "--abbrev-ref", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    refspec = "HEAD:refs/heads/%s" % completed.stdout.strip()
+    if hasattr(host, "push"):
+        host.push(dest, refspec)
+        return
+    pushed = subprocess.run(
+        ["git", "-C", str(dest), "push", "origin", refspec],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if pushed.returncode != 0:
+        raise ValueError("git push failed")

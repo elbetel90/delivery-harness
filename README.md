@@ -58,7 +58,9 @@ World calls and payment calls stay on the configured world host, or on the model
 
 ## Product repositories
 
-Each product is its own repository. A stage or a deploy checks that repository out under `$WORK_DIR/products/<product_id>/<sha>`, outside this working tree, and deletes the checkout after the process or image is up.
+Each product is its own repository. `python -m harness product-build <order_id>` checks that repository out under `$HARNESS_WORK_DIR/products/<product_id>` (the default work directory is `~/.cache/delivery-harness`), outside this working tree. Each stage opens an issue and commits with `Issue:` and `Run:`. The stage process is one fresh Pi. Its first message is the stage task, and the mold is `mold.json` in the checkout. The implement stage writes the Python packages the example tests import. A tree that fails those tests is left as that process wrote it, and the order stops. The factory does not import those packages.
+
+A GitHub App is used when `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, and `GITHUB_APP_INSTALLATION_ID` are set. `GITHUB_APP_ORG` selects an organization. The installation token is passed only for that git command. It is not written into the product repo's git config. Without those values the repository is a local bare repo, and its issues are stored beside it so they survive the process.
 
 ## Holdouts
 
@@ -72,7 +74,7 @@ This section credits open-source tools and published techniques this factory use
 
 - Pi, one fresh process per coding stage. The extension is the Week 1 plugin in `routed-harness`, file `policy/extension.mjs`, graded from the frozen tag `plugin-policy-best`. It is mounted into a stage. It is not copied into this tree as an app.
 - `write_multiplier` 1.25 is that Week 1 policy. It is not a new claim.
-- A fresh process per stage, and the starting tier taken from the first message of that process, is this team's change on top of that plugin.
+- A fresh process per stage, and the starting tier taken from the first message of that process, is this team's change on top of that plugin. The process is `pi --extension <policy>/extension.mjs --provider openrouter --model nvidia/nemotron-3-ultra-550b-a55b:free --no-session --print`. `ROUTE_APPLY=1`. `ROUTE_STAGE_TIER` is not set. `OPENROUTER_API_KEY` is read from `~/.config/openrouter/key.txt` when the environment does not already hold it, and that key is not written into the repo.
 
 ## Written by this team
 

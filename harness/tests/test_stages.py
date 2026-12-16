@@ -265,6 +265,87 @@ class AdapterTest(unittest.TestCase):
             connection.close()
             os.unlink(path)
 
+    def test_pi_trusts_the_applied_trial_line(self):
+        connection, path = _database()
+        work = Path(tempfile.mkdtemp())
+        checkout = work / "checkout"
+        checkout.mkdir()
+        plugin = work / "policy"
+        plugin.mkdir()
+        script = work / "pi"
+        args_file = work / "args.txt"
+        env_file = work / "route.txt"
+        tier_file = work / "tier.txt"
+        engine_file = work / "engine.txt"
+        script.write_text(
+            "#!/bin/sh\n"
+            "printf '%s\\n' \"$@\" > \"$STUB_ARGS\"\n"
+            "printf '%s' \"$ROUTE_APPLY\" > \"$STUB_ENV\"\n"
+            "if [ -n \"$ROUTE_STAGE_TIER\" ]; then echo set; else echo unset; fi > \"$STUB_TIER\"\n"
+            "if [ -n \"$ROUTE_ENGINE\" ]; then echo set; else echo unset; fi > \"$STUB_ENGINE\"\n"
+            "mkdir -p \"$ROUTED_HARNESS_POLICY/trials\"\n"
+            "printf '%s\\n' "
+            "'{\"applyModel\":true,\"applyError\":null,\"tier\":\"tier_3\","
+            "\"rule\":\"suggestion\",\"effort\":\"low\",\"input_tokens\":3,"
+            "\"output_tokens\":1,\"cost\":\"0.25\"}' "
+            "> \"$ROUTED_HARNESS_POLICY/trials/$ROUTE_TRIAL.jsonl\"\n"
+            "echo TOKENS=4\n"
+            "echo COST=0.10\n"
+        )
+        script.chmod(script.stat().st_mode | stat.S_IEXEC)
+        prompt = "Read mold.json. Build the product in this directory."
+        environ = {
+            "PATH": os.environ.get("PATH", ""),
+            "HARNESS_PI": str(script),
+            "STUB_ARGS": str(args_file),
+            "STUB_ENV": str(env_file),
+            "STUB_TIER": str(tier_file),
+            "STUB_ENGINE": str(engine_file),
+            "FACTORY_TOKEN": "factory-token-value",
+            "ROUTE_STAGE_TIER": "tier_1",
+            "ROUTE_ENGINE": "rules",
+        }
+        try:
+            _building(connection)
+            result = execute_stage(
+                connection,
+                "product-1",
+                "implement",
+                checkout,
+                environ,
+                plugin_dir=plugin,
+                prompt=prompt,
+            )
+            self.assertEqual(result["ledger"]["harness"], "pi")
+            self.assertEqual(result["ledger"]["model"], "tier_3")
+            self.assertEqual(result["ledger"]["cost"], "0.25")
+            self.assertEqual(result["ledger"]["tokens"], 4)
+            args = args_file.read_text()
+            self.assertIn("--extension", args)
+            self.assertIn("extension.mjs", args)
+            self.assertIn("--provider", args)
+            self.assertIn("openrouter", args)
+            self.assertIn("--model", args)
+            self.assertIn("nvidia/nemotron-3-ultra-550b-a55b:free", args)
+            self.assertIn("--no-session", args)
+            self.assertIn("--print", args)
+            self.assertIn(prompt, args)
+            self.assertNotIn("ROUTE_STAGE_TIER", args)
+            self.assertEqual(env_file.read_text(), "1")
+            self.assertEqual(tier_file.read_text().strip(), "unset")
+            self.assertEqual(engine_file.read_text().strip(), "unset")
+            line = json.loads(
+                connection.execute("SELECT line FROM stage_evidence").fetchone()["line"]
+            )
+            self.assertEqual(line["tier"], "tier_3")
+            self.assertEqual(line["rule"], "suggestion")
+            self.assertEqual(line["tokens"], 4)
+            self.assertNotIn("15000", json.dumps(line))
+            self.assertNotIn("factory-token-value", args)
+        finally:
+            connection.close()
+            os.unlink(path)
+
 
 class GatewayHandler(BaseHTTPRequestHandler):
     def do_POST(self):
@@ -391,64 +472,6 @@ class PluginStageTest(unittest.TestCase):
         )
         self.assertEqual(decision["tier"], "tier_1")
         self.assertIn(decision["effort"], ("default", "high"))
-
-    def test_ledger_cost_is_provider_usage(self):
-        connection, path = _database()
-        work = Path(tempfile.mkdtemp())
-        checkout = work / "checkout"
-        checkout.mkdir()
-        script = work / "pi"
-        args_file = work / "args.txt"
-        env_file = work / "route.txt"
-        pwd_file = work / "pwd.txt"
-        script.write_text(
-            "#!/bin/sh\n"
-            "printf '%s\\n' \"$@\" > \"$STUB_ARGS\"\n"
-            "printf '%s' \"$ROUTE_APPLY\" > \"$STUB_ENV\"\n"
-            "pwd > \"$STUB_PWD\"\n"
-            "echo TOKENS=4\n"
-            "echo COST=0.10\n"
-        )
-        script.chmod(script.stat().st_mode | stat.S_IEXEC)
-        environ = {
-            "PATH": os.environ.get("PATH", ""),
-            "HARNESS_PI": str(script),
-            "STUB_ARGS": str(args_file),
-            "STUB_ENV": str(env_file),
-            "STUB_PWD": str(pwd_file),
-            "FACTORY_TOKEN": "factory-token-value",
-        }
-        try:
-            _building(connection)
-            result = execute_stage(
-                connection,
-                "product-1",
-                "implement",
-                checkout,
-                environ,
-                tier="tier_3",
-                plugin_dir=PLUGIN,
-            )
-            self.assertEqual(result["ledger"]["harness"], "pi")
-            self.assertEqual(result["ledger"]["model"], "tier_3")
-            self.assertEqual(result["ledger"]["cost"], "0.10")
-            self.assertNotEqual(result["ledger"]["cost"], "15000")
-            self.assertNotEqual(result["ledger"]["cost"], "3000")
-            self.assertIn("--extension", args_file.read_text())
-            self.assertIn("extension.mjs", args_file.read_text())
-            self.assertEqual(env_file.read_text(), "1")
-            self.assertEqual(pwd_file.read_text().strip(), str(checkout.resolve()))
-            line = json.loads(
-                connection.execute("SELECT line FROM stage_evidence").fetchone()["line"]
-            )
-            self.assertEqual(line["tier"], "tier_3")
-            self.assertNotEqual(line["rule"], SWITCH_RULE)
-            self.assertEqual(line["tokens"], 4)
-            self.assertNotIn("15000", json.dumps(line))
-        finally:
-            connection.close()
-            os.unlink(path)
-
 
 class ProductRepoTest(unittest.TestCase):
     def test_a_new_product_gets_a_repo_url(self):

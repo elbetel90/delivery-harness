@@ -6,6 +6,7 @@ the Week 1 router ran. The production child is one fresh Pi process.
 
 import json
 import os
+import secrets
 import shlex
 import subprocess
 from decimal import Decimal
@@ -14,8 +15,9 @@ from urllib import request
 
 from harness.ledger import append
 from harness.stages.plugin import (
+    applied_line,
     evidence_line,
-    first_decision,
+    openrouter_key,
     passed_environment,
     pi_command,
     plugin_directory,
@@ -48,47 +50,117 @@ def execute_stage(
     ticket_text="",
     tool_paths=None,
     plugin_dir=None,
+    prompt="",
 ):
     """Run the child and append one ledger row. Planning numbers are not the cost."""
+    del tier, ticket_text, tool_paths
+    source = os.environ if environ is None else environ
+    result = run_child(
+        product_id,
+        stage,
+        checkout,
+        environ=source,
+        timeout=timeout,
+        plugin_dir=plugin_dir,
+        prompt=prompt or "",
+    )
+    if result["outcome"] != "0":
+        raise ValueError(result["error"] or "stage child failed")
+    if result["decision"] is not None:
+        record_evidence(
+            connection, product_id, stage, result["decision"], result["tokens"]
+        )
+    stored = append(
+        product_id,
+        stage,
+        result["harness"],
+        result["model"],
+        result["tokens"],
+        result["cost"],
+        result["time"],
+        "0",
+        source.get("STAGE_COMMIT", "none"),
+        connection,
+    )
+    return {"decision": result["decision"], "ledger": stored}
+
+
+def run_child(
+    product_id,
+    stage,
+    checkout,
+    environ=None,
+    timeout=120,
+    plugin_dir=None,
+    prompt="",
+):
+    """Run one stage child. This does not write the ledger."""
+    del product_id
     source = os.environ if environ is None else environ
     root = Path(__file__).resolve().parents[2]
     work = _checkout(checkout, root)
     mode = SHELL if source.get("HARNESS_BUILD_CMD") else PI
-    decision = None
     if mode == PI:
         directory = plugin_dir or plugin_directory(source)
         if directory is None:
             raise ValueError("pinned plugin is not installed")
-        decision = first_decision(directory, tier, ticket_text, tool_paths)
-        model = decision["tier"]
+        model = "unrecorded"
         command = pi_command(directory, source.get("HARNESS_PI", "pi"))
-        env = stage_environment(source, model)
+        if prompt:
+            command = command + ["--", prompt]
+        env = stage_environment(source)
+        if not env.get("OPENROUTER_API_KEY"):
+            key = openrouter_key()
+            if key:
+                env["OPENROUTER_API_KEY"] = key
+        trial = secrets.token_hex(8)
+        env["ROUTED_HARNESS_POLICY"] = str(directory)
+        env["ROUTE_TRIAL"] = trial
     else:
+        directory = None
+        trial = None
         model = source.get("HARNESS_LOCAL_MODEL", "local")
         command = shlex.split(source["HARNESS_BUILD_CMD"])
         env = child_environment(source)
     address = source.get("MODEL_GATEWAY_ADDRESS")
     if address:
         _post_gateway(address, source.get("MODEL_GATEWAY_KEY", ""), stage)
-    tokens, cost, duration = _run(command, work, env, timeout)
-    if decision is not None:
-        connection.execute(
-            "INSERT INTO stage_evidence (product_id, stage, line) VALUES (?, ?, ?)",
-            (product_id, stage, json_line(evidence_line(decision, tokens))),
-        )
-    stored = append(
-        product_id,
-        stage,
-        mode,
-        model,
-        tokens,
-        cost,
-        duration,
-        "0",
-        source.get("STAGE_COMMIT", "none"),
-        connection,
+    tokens, cost, duration, returncode, error = _run(command, work, env, timeout)
+    decision = None
+    if mode == PI and trial is not None:
+        applied = applied_line(directory, trial)
+        if applied is not None:
+            model = str(applied.get("tier") or "unrecorded")
+            decision = {
+                "tier": model,
+                "rule": applied.get("rule") or "unrecorded",
+                "effort": applied.get("effort") or "default",
+                "fromSuggestion": False,
+            }
+            if applied.get("cost") is not None:
+                cost = Decimal(str(applied["cost"]))
+            incoming = int(applied.get("input_tokens") or 0)
+            outgoing = int(applied.get("output_tokens") or 0)
+            if incoming or outgoing:
+                tokens = incoming + outgoing
+    return {
+        "outcome": "0" if returncode == 0 else "1",
+        "harness": mode,
+        "model": model,
+        "tokens": tokens,
+        "cost": cost,
+        "time": duration,
+        "decision": decision,
+        "error": error,
+    }
+
+
+def record_evidence(connection, product_id, stage, decision, tokens):
+    """Store the applied decision. The line does not include the customer text."""
+    connection.execute(
+        "INSERT INTO stage_evidence (product_id, stage, line) VALUES (?, ?, ?)",
+        (product_id, stage, json_line(evidence_line(decision, tokens))),
     )
-    return {"decision": decision, "ledger": stored}
 
 
 def json_line(document):
@@ -121,11 +193,13 @@ def _run(command, checkout, env, timeout):
         )
     except subprocess.TimeoutExpired:
         raise StageTimeout("stage child timed out")
-    if completed.returncode != 0:
-        raise ValueError(completed.stderr.strip() or "stage child failed")
     tokens, cost = _usage(completed.stdout)
     elapsed = int((time.time() - started) * 1000)
-    return tokens, cost, "%dms" % elapsed
+    error = completed.stderr.strip() or "stage child failed"
+    secret = env.get("OPENROUTER_API_KEY") or ""
+    if secret and secret in error:
+        error = error.replace(secret, "")
+    return tokens, cost, "%dms" % elapsed, completed.returncode, error.strip()
 
 
 def _usage(text):

@@ -110,13 +110,21 @@ def _environ(holdout, **extra):
 
 class HoldoutStoreTest(unittest.TestCase):
     def test_builder_spec_has_no_holdout_remote(self):
-        source = _environ("/tmp/holdout", PATH="/usr/bin")
+        source = _environ(
+            "/tmp/holdout",
+            PATH="/usr/bin",
+            ROUTE_STAGE_TIER="tier_1",
+            ROUTE_ENGINE="rules",
+        )
         spec = builder_job_spec(source)
         child = stage_environment(source, "tier_3")
         self.assertNotIn("HOLDOUT_READ_URL", spec)
         self.assertNotIn("HOLDOUT_CREDENTIAL", spec)
         self.assertNotIn("HOLDOUT_READ_URL", child)
         self.assertNotIn("HOLDOUT_CREDENTIAL", child)
+        self.assertEqual(child.get("ROUTE_APPLY"), "1")
+        self.assertNotIn("ROUTE_STAGE_TIER", child)
+        self.assertNotIn("ROUTE_ENGINE", child)
         for key in list(spec) + list(child):
             self.assertNotIn("HOLDOUT", key.upper())
 
