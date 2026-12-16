@@ -38,10 +38,34 @@ def deliver(arguments, connection=None, downstream=None):
             connection.close()
 
 
+_PROXY = {}
+
+
+def _live_proxy():
+    """One proxy per process. The app token comes from the run row."""
+    proxy = _PROXY.get("proxy")
+    if proxy is None:
+        from harness.runtime.proxy import ReleaseProxy
+
+        proxy = ReleaseProxy(None)
+        _PROXY["proxy"] = proxy
+    return proxy
+
+
+def deliver_live(arguments):
+    """Reserve the request id, call the product's live version, store the answer."""
+    _validate(arguments)
+    connection = _open_configured()
+    try:
+        return _live_proxy().deliver(arguments, connection)
+    finally:
+        connection.close()
+
+
 def deliver_tool(arguments):
     """Tool adapter. A refused delivery is status rejected and writes no row."""
     try:
-        return deliver(arguments)
+        return deliver_live(arguments)
     except ValueError as error:
         logger.error("deliver refused: %s", error)
         body = {"status": "rejected", "summary": str(error)}
@@ -225,3 +249,28 @@ def _payload_text(payload):
     if isinstance(payload, str):
         return payload
     return json.dumps(payload, sort_keys=True, separators=(",", ":"))
+
+
+def product_for_webhook(product_id=None, run_id=None):
+    """The product a world event belongs to: named, the run's product, or the one live product."""
+    if _blank(product_id) is False:
+        return product_id
+    connection = _open_configured()
+    try:
+        if not _blank(run_id):
+            row = connection.execute(
+                "SELECT product_id FROM orders WHERE run_id = ? "
+                "ORDER BY accepted_at DESC LIMIT 1",
+                (run_id,),
+            ).fetchone()
+            if row is not None:
+                return row["product_id"]
+        rows = connection.execute(
+            "SELECT live_pointers.product_id FROM live_pointers "
+            "WHERE live_pointers.live_version_id IS NOT NULL"
+        ).fetchall()
+        if len(rows) == 1:
+            return rows[0]["product_id"]
+        return None
+    finally:
+        connection.close()

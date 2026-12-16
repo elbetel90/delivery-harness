@@ -78,7 +78,11 @@ class ReleaseProxy:
             "request_id": request_id,
         }
         headers = {}
-        token = self.supervisor.token_of(product_id, version)
+        token = None
+        if self.supervisor is not None:
+            token = self.supervisor.token_of(product_id, version)
+        if not isinstance(token, str) or token.strip() == "":
+            token = app_token_for(connection, product_id)
         if isinstance(token, str) and token.strip() != "":
             headers["Authorization"] = "Bearer " + token
         try:
@@ -172,6 +176,18 @@ class ReleaseProxy:
             event.set()
 
 
+def app_token_for(connection, product_id):
+    """The app token of the product's latest run. Never the factory token."""
+    row = connection.execute(
+        "SELECT runs.app_token FROM orders JOIN runs ON runs.run_id = orders.run_id "
+        "WHERE orders.product_id = ? ORDER BY orders.accepted_at DESC LIMIT 1",
+        (product_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return row["app_token"]
+
+
 def in_flight_count(connection, product_id, version):
     row = connection.execute(
         "SELECT COUNT(*) AS n FROM deliveries "
@@ -193,6 +209,13 @@ def _reserve(connection, arguments):
         ).fetchone()
         if pointer is None or not pointer["live_version_id"]:
             connection.execute("ROLLBACK")
+            existing = connection.execute(
+                "SELECT status, first_result FROM deliveries "
+                "WHERE product_id = ? AND request_id = ?",
+                (product_id, request_id),
+            ).fetchone()
+            if existing is not None and existing["status"]:
+                return ("done", None, json.loads(existing["first_result"]))
             return ("missing", None, None)
         version = pointer["live_version_id"]
         existing = connection.execute(
