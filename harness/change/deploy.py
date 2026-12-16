@@ -11,6 +11,7 @@ from harness.releases import live_version
 from harness.runtime.flip import flip, restore_pointer
 from harness.runtime.health import E5_FIXTURE, check
 from harness.world.release import report_change_live
+from harness.front_door.submit_order import world_order_id
 
 _PROBE_KIND = "ticket.created"
 
@@ -91,7 +92,7 @@ def finish_change(
         connection,
     )
     if smoke.get("status") == "handled" and smoke.get("summary") == "decline":
-        report_change_live(client, order_id, version, release["commit_sha"])
+        report_change_live(client, world_order_id(connection, order_id), version, release["commit_sha"])
         _move(connection, order_id, "live", None)
         return {
             "state": "live",

@@ -12,6 +12,7 @@ from harness.runtime.flip import flip, restore_pointer
 from harness.runtime.health import E5_FIXTURE, check
 from harness.runtime.supervisor import NOT_CONFIGURED
 from harness.world.release import mark_build_complete
+from harness.front_door.submit_order import world_order_id
 
 _PROBE_KIND = "ticket.created"
 
@@ -82,7 +83,7 @@ def finish_deploy(
     if smoke.get("status") == "handled" and smoke.get("summary") == "decline":
         mark_build_complete(
             client,
-            order_id,
+            world_order_id(connection, order_id),
             {
                 "product_id": product_id,
                 "version": version,
