@@ -45,6 +45,20 @@ def _default_open():
     return _KeepAliveOpen()
 
 
+def _peer_closed(sock):
+    """True when the server has closed this idle connection (it is readable with
+    nothing asked: an end of file or a stray byte)."""
+    if sock is None:
+        return False
+    import select
+
+    try:
+        readable, _w, _x = select.select([sock], [], [], 0)
+    except (OSError, ValueError):
+        return True
+    return bool(readable)
+
+
 class _KeepAliveResponse(object):
     def __init__(self, status, headers, body):
         self.status = status
@@ -71,6 +85,7 @@ class _KeepAliveOpen(object):
     def __call__(self, request, timeout=None):
         import http.client
         import io
+        import socket
         import ssl
         import urllib.error
         from urllib.parse import urlsplit
@@ -83,6 +98,10 @@ class _KeepAliveOpen(object):
         headers = dict(request.header_items())
         headers.setdefault("Connection", "keep-alive")
         for attempt in (0, 1):
+            if self._connection is not None and _peer_closed(self._connection.sock):
+                # Sim Hours closes an idle connection. Reopen now rather than
+                # spend a round trip finding out.
+                self._close()
             if self._connection is None or self._where != where:
                 self._close()
                 self._connection = http.client.HTTPSConnection(
@@ -97,8 +116,11 @@ class _KeepAliveOpen(object):
                 self._connection.request("POST", path, body=request.data, headers=headers)
                 response = self._connection.getresponse()
                 body = response.read()
-            except (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionResetError,
-                    BrokenPipeError) as exc:
+            except socket.timeout:
+                self._close()
+                raise
+            except (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionError,
+                    ssl.SSLError, OSError) as exc:
                 self._close()
                 if attempt == 0 and reused:
                     continue
@@ -474,7 +496,12 @@ def run(environ=None, transport=None, registry=None, rounds=None):
     replies = None
     if transport is None:
         transport = _open_transport(environ, key)
-        replies = _PerThreadTransport(lambda: _open_transport(environ, key))
+        # One sender for every ack and reply: one warm connection and one MCP
+        # session. A sender per thread paid a TLS handshake and an initialize
+        # for each new thread, and Python 3.7 starts a new thread for each of the
+        # first CONCURRENT items: health checks missed their deadline.
+        replies = _LockedTransport(_open_transport(environ, key))
+        replies.warm()
     if registry is None:
         registry = build_registry()
     memory = AnswerMemory(load_config(environ).database_url)
@@ -520,27 +547,16 @@ class _LockedTransport(object):
         with self._lock:
             return self._inner.reply(message_id, output=output, error=error)
 
-
-class _PerThreadTransport(object):
-    """Each pool thread acks and replies on its own session and connection, so a
-    slow reply for one item does not hold up the ack of the next."""
-
-    def __init__(self, make):
-        self._make = make
-        self._local = threading.local()
-
-    def _own(self):
-        transport = getattr(self._local, "transport", None)
-        if transport is None:
-            transport = self._make()
-            self._local.transport = transport
-        return transport
-
-    def inbox_ack(self, message_id):
-        return self._own().inbox_ack(message_id)
-
-    def reply(self, message_id, output=None, error=None):
-        return self._own().reply(message_id, output=output, error=error)
+    def warm(self):
+        """Open the session before the first item, so its ack is one round trip."""
+        ensure = getattr(self._inner, "_ensure", None)
+        if ensure is None:
+            return
+        with self._lock:
+            try:
+                ensure()
+            except Exception as exc:
+                logger.error("relay session warm-up failed: %s", type(exc).__name__)
 
 
 class AnswerMemory(object):
