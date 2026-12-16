@@ -17,8 +17,12 @@ from harness.world.view import apply_view
 CAP = 60
 
 
-def run_discover(connection, order_id, client, planner=None, defaults=None):
-    """Discover for one order. A non-https mcp_url never calls view."""
+def run_discover(connection, order_id, client, planner=None, defaults=None, services=None):
+    """Discover for one order. A non-https mcp_url never calls view.
+
+    services, when given, is the world's own tool list (names and argument
+    schemas) and is stored in the mold so the builder calls the real API.
+    """
     order = _order(connection, order_id)
     if order["state"] == "queued":
         transition(order_id, "discovering", "discover", None, connection)
@@ -27,6 +31,7 @@ def run_discover(connection, order_id, client, planner=None, defaults=None):
         return {"view_called": False, "questions": 0}
     payload = client.call("view", {}, "factory")
     people = apply_view(connection, order["run_id"], payload)
+    connection.commit()
     if planner is None:
         plan = select_planner(people)
         planner = _fixed_plan(plan)
@@ -52,10 +57,11 @@ def run_discover(connection, order_id, client, planner=None, defaults=None):
                 item["persona_id"],
                 item["question"],
             )
+            connection.commit()
             asked.append(item)
         if step.get("enough"):
             break
-    _write(connection, order, asked, defaults)
+    _write(connection, order, asked, defaults, services)
     transition(order_id, "building", "build", None, connection)
     connection.commit()
     enqueue(connection, order_id, "build")
@@ -80,7 +86,7 @@ def _is_generic(plan):
     return plan[0]["question"] == "What do you decide?"
 
 
-def _write(connection, order, asked, defaults):
+def _write(connection, order, asked, defaults, services=None):
     answers = []
     stored = list_questions(order["order_id"], connection)
     by_question = {}
@@ -101,7 +107,7 @@ def _write(connection, order, asked, defaults):
         order["product_id"],
         "1",
         rules,
-        "services named by the factory contract guide",
+        services or "services named by the factory contract guide",
         "success not yet stated",
         answers,
         list(defaults),

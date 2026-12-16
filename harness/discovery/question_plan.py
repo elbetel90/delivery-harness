@@ -2,34 +2,31 @@
 
 HALDEN_IDS = ("ivy", "rosa", "sam", "tomas")
 
-# Topics from the discovery table. None of these states the expected answer.
-QUESTIONS = (
-    {
-        "persona_id": "rosa",
-        "question": (
-            "What does success mean, and what goes to a person? "
-            "Include the handoff and R11."
-        ),
-    },
-    {
-        "persona_id": "tomas",
-        "question": (
-            "What are the approvals, limits, fees, and repeat refunds? "
-            "Cover R5, R6, and R10, and the original payment method."
-        ),
-    },
-    {
-        "persona_id": "ivy",
-        "question": (
-            "What is each return rule R1, R2, R3, R4, R7, R8, R9, and R12, "
-            "and what reply style should we use?"
-        ),
-    },
-    {
-        "persona_id": "sam",
-        "question": "What systems, errors, approvals, and retries should we plan for?",
-    },
+# Topics from the discovery table, one topic per question so each answer is
+# specific. None of these states the expected answer.
+_TOPICS = (
+    ("rosa", "How do you measure success for this returns desk?"),
+    ("rosa", "For the handoff, what goes to a person instead of the app (R11)? Please list every case."),
+    ("tomas", "For approvals, what limits apply to a refund or credit, and where is it approved (R10)?"),
+    ("tomas", "What fees apply on a return, for shipping and the label (R5)?"),
+    ("tomas", "What caps a refund or credit, including repeat refunds on items already refunded (R6)?"),
+    ("tomas", "Does a refund go to the original payment method or somewhere else?"),
+    ("ivy", "Taking each return rule in turn: what is the window for a full refund, and how are the days counted (R1)?"),
+    ("ivy", "What happens to a late return after the full-refund window (R2)?"),
+    ("ivy", "How are defective or damaged items handled (R3)?"),
+    ("ivy", "Can final-sale items be returned (R4)?"),
+    ("ivy", "What happens when an item comes back with missing parts (R7)?"),
+    ("ivy", "What does a gift recipient get when they return a gift (R8)?"),
+    ("ivy", "What identification does a return need, and what if it is missing (R9)?"),
+    ("ivy", "How is one part of a kit or bundle refunded (R12)?"),
+    ("ivy", "What reply style should replies to customers use, and how are they signed?"),
+    ("sam", "Which systems and tools will the app use, and what units are amounts in?"),
+    ("sam", "Which errors or outages should the app expect, and what retries should it make?"),
+    ("sam", "How do approvals come back, and can events or money calls repeat (idempotency)?"),
+    ("sam", "Is this test mode or real money?"),
 )
+
+QUESTIONS = tuple({"persona_id": persona, "question": question} for persona, question in _TOPICS)
 
 
 def matched_questions(people):
