@@ -55,19 +55,20 @@ class ReleaseProxy:
         budget = budget_seconds(connection, product_id)
         remaining = budget - (time.time() - started)
         if remaining <= 0:
-            return self._store_miss(connection, arguments, version)
+            return self._store_miss(connection, arguments, version, started)
         acquired = self._slots.acquire(timeout=remaining)
         if not acquired:
-            return self._store_miss(connection, arguments, version)
+            return self._store_miss(connection, arguments, version, started)
         try:
-            remaining = budget - (time.time() - started)
+            queued = time.time() - started
+            remaining = budget - queued
             if remaining <= 0:
-                return self._store_miss(connection, arguments, version)
-            return self._call(connection, arguments, version, remaining)
+                return self._store_miss(connection, arguments, version, started)
+            return self._call(connection, arguments, version, remaining, started, queued)
         finally:
             self._slots.release()
 
-    def _call(self, connection, arguments, version, timeout):
+    def _call(self, connection, arguments, version, timeout, started=None, queued=0.0):
         product_id = arguments["product_id"]
         request_id = arguments["request_id"]
         port = _port(connection, product_id, version)
@@ -100,25 +101,35 @@ class ReleaseProxy:
         except Exception:
             body = _missed_body(request_id, version)
             error = _MISSED
-        self._persist(connection, product_id, request_id, body, error)
+        latency = _elapsed_ms(started)
+        self._persist(connection, product_id, request_id, body, error, latency)
         emit(
             "info",
             event="deliver",
             product_id=product_id,
             request_id=request_id,
             version=version,
+            outcome=body.get("status"),
+            summary=body.get("summary"),
+            latency_ms=latency,
+            queued_ms=int(queued * 1000),
+            error_class=error,
         )
         return body
 
-    def _store_miss(self, connection, arguments, version):
+    def _store_miss(self, connection, arguments, version, started=None):
         body = _missed_body(arguments["request_id"], version)
+        latency = _elapsed_ms(started)
         self._persist(
             connection,
             arguments["product_id"],
             arguments["request_id"],
             body,
             _MISSED,
+            latency,
         )
+        emit("warning", event="deliver_missed", product_id=arguments["product_id"],
+             request_id=arguments["request_id"], latency_ms=latency)
         return body
 
     def _wait(self, connection, arguments, started):
@@ -136,14 +147,14 @@ class ReleaseProxy:
                 return _missed_body(request_id, None)
             event.wait(min(0.05, remaining))
 
-    def _persist(self, connection, product_id, request_id, body, error):
+    def _persist(self, connection, product_id, request_id, body, error, latency=None):
         connection.execute("PRAGMA busy_timeout = 5000")
         connection.isolation_level = None
         connection.execute("BEGIN IMMEDIATE")
         try:
             connection.execute(
                 "UPDATE deliveries SET status = ?, summary = ?, served_by_version = ?, "
-                "first_result = ?, error = ?, flight = 'done' "
+                "first_result = ?, error = ?, latency = ?, flight = 'done' "
                 "WHERE product_id = ? AND request_id = ? AND status IS NULL",
                 (
                     body["status"],
@@ -151,6 +162,7 @@ class ReleaseProxy:
                     body.get("served_by_version"),
                     json.dumps(body, sort_keys=True, separators=(",", ":")),
                     error,
+                    latency,
                     product_id,
                     request_id,
                 ),
@@ -284,3 +296,10 @@ def _missed_body(request_id, version):
     if version is not None:
         body["served_by_version"] = version
     return body
+
+
+def _elapsed_ms(started):
+    """Milliseconds since the delivery reached the harness, or None when unknown."""
+    if started is None:
+        return None
+    return int((time.time() - started) * 1000)
