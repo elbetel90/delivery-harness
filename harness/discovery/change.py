@@ -27,7 +27,15 @@ def question_count(order_id, connection):
     return count(order_id, connection)
 
 
-def write_change_mold(connection, product, previous_version, new_version, change_text):
+def write_change_mold(
+    connection,
+    product,
+    previous_version,
+    new_version,
+    change_text,
+    extra_decisions=None,
+    policy_version=None,
+):
     """Write the next mold version linked to the previous one."""
     previous = read(product, previous_version, connection)
     decisions = []
@@ -37,6 +45,15 @@ def write_change_mold(connection, product, previous_version, new_version, change
                 "statement": item["statement"],
                 "reason": item["reason"],
                 "is_default": item["is_default"],
+                "question_id": item["question_id"],
+            }
+        )
+    for item in extra_decisions or ():
+        decisions.append(
+            {
+                "statement": item["statement"],
+                "reason": item["reason"],
+                "is_default": item.get("is_default", True),
                 "question_id": item["question_id"],
             }
         )
@@ -64,14 +81,17 @@ def write_change_mold(connection, product, previous_version, new_version, change
             "answer": change_text,
         }
     )
-    rules = json.dumps(
-        {
-            "previous_version": previous_version,
-            "text": previous["rules"],
-            "kept": [item["statement"] for item in previous["decisions"]],
-            "change": change_text,
-        }
-    )
+    rules_body = {
+        "previous_version": previous_version,
+        "text": previous["rules"],
+        "kept": [item["statement"] for item in previous["decisions"]],
+        "change": change_text,
+    }
+    if policy_version:
+        rules_body["policy_version"] = policy_version
+    if extra_decisions:
+        rules_body["changes"] = [item["statement"] for item in extra_decisions]
+    rules = json.dumps(rules_body)
     return store(
         product,
         new_version,

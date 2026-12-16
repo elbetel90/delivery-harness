@@ -294,5 +294,81 @@ class ExampleTest(unittest.TestCase):
         self.assertEqual(desk.named("payments_refund")[0]["amount"], 41200)
 
 
+class HolidayAppTest(unittest.TestCase):
+    def test_a_new_ticket_above_150_waits_and_stays_172(self):
+        app, desk = _holiday("tags on, too big, money back", 18000, delivered_on="2026-12-01")
+        result = run(app, "ticket.created", {"ticket_id": "T1", "order_id": "o1"}, "2026-12-14")
+        self.assertEqual(result["status"], "deferred")
+        self.assertEqual(desk.named("payments_refund"), [])
+        summary = desk.named("teamchat_request_approval")[0]["summary"]
+        self.assertIn("172.00", summary)
+        self.assertNotIn("189.20", summary)
+        self.assertEqual(desk.named("teamchat_request_approval")[0]["amount"], 17200)
+
+    def test_exactly_150_is_refunded_without_waiting(self):
+        app, desk = _holiday("unused, tags on", 15800, delivered_on="2026-12-01")
+        result = run(app, "ticket.created", {"ticket_id": "T1", "order_id": "o1"}, "2026-12-14")
+        self.assertEqual(result["status"], "handled")
+        self.assertEqual(desk.named("payments_refund")[0]["amount"], 15000)
+        self.assertEqual(desk.named("teamchat_request_approval"), [])
+
+    def test_late_credit_offer_is_167_20_and_does_not_pay(self):
+        app, desk = _holiday("I want a refund", 16000, delivered_on="2026-10-20")
+        result = run(app, "ticket.created", {"ticket_id": "T1", "order_id": "o1"}, "2026-12-14")
+        self.assertEqual(result["status"], "handled")
+        self.assertIn("167.20", result["reply"])
+        self.assertEqual(desk.named("payments_credit"), [])
+        self.assertEqual(desk.named("payments_refund"), [])
+        self.assertEqual(desk.named("teamchat_request_approval"), [])
+        self.assertEqual(desk.named("helpdesk_set_status")[0]["status"], "waiting_on_customer")
+
+    def test_approval_pays_the_stored_amount_after_the_decider_changes(self):
+        app, desk = app_for("unused", 1000)
+
+        def first(facts, policy_version="1"):
+            del facts
+            return Decision(
+                "refund",
+                ["R1", "R10"],
+                amount="412.00",
+                needs_approval=True,
+                policy_version=policy_version,
+            )
+
+        def later(facts, policy_version="1"):
+            del facts, policy_version
+            return Decision(
+                "refund",
+                ["R1"],
+                amount="999.00",
+                needs_approval=True,
+                policy_version="holiday",
+            )
+
+        app.decider = first
+        opened = run(app, "ticket.created", {"ticket_id": "T1", "order_id": "o1"})
+        self.assertEqual(opened["status"], "deferred")
+        app.decider = later
+        app.policy_version = "holiday"
+        paid = run(
+            app,
+            "approval.decided",
+            {
+                "approval_id": "ap-1",
+                "decision": "approved",
+                "amount": 999999,
+                "event_id": "ev-9",
+            },
+        )
+        self.assertEqual(paid["status"], "handled")
+        self.assertEqual(desk.named("payments_refund")[0]["amount"], 41200)
+        self.assertEqual(len(desk.named("payments_refund")), 1)
+
+
+def _holiday(text, paid, **order_kw):
+    desk = Desk(ticket(text), order(paid, **order_kw))
+    return App(desk, policy_version="holiday"), desk
+
+
 if __name__ == "__main__":
     unittest.main()
