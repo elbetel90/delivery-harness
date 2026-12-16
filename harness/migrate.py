@@ -22,8 +22,23 @@ def connect(database=":memory:"):
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 10000")
     if database != ":memory:" and not str(database).startswith("file::memory:"):
-        connection.execute("PRAGMA journal_mode = WAL")
+        _use_wal(connection)
     return connection
+
+
+def _use_wal(connection, attempts=50, pause=0.2):
+    """Switch to WAL. The switch ignores busy_timeout, so a process that opens
+    a fresh file while another is creating it is retried, not failed."""
+    import time
+
+    for attempt in range(attempts):
+        try:
+            connection.execute("PRAGMA journal_mode = WAL")
+            return
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc) or attempt == attempts - 1:
+                raise
+            time.sleep(pause)
 
 
 def _assert_additive(sql):
