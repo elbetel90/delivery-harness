@@ -143,6 +143,11 @@ def _reserve(connection, arguments, downstream):
         product_id=product_id,
         request_id=request_id,
         version=body.get("served_by_version"),
+        outcome=body.get("status"),
+        error_class=error,
+        retry_count=0,
+        latency=None,
+        model_calls=0,
     )
     return body
 

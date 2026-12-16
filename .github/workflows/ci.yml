@@ -28,6 +28,9 @@ jobs:
       - name: unit tests
         run: .venv/bin/python -m unittest discover -s harness/tests -v
 
+      - name: credit section matches dependencies
+        run: .venv/bin/python -m unittest harness.tests.test_pack.CreditTest
+
       - name: secret scan
         run: .venv/bin/python -m harness.secret_scan
 
