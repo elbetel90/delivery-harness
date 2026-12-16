@@ -5,6 +5,8 @@ The factory token is refused for a product checkout and for the deployed app.
 """
 
 
+from harness.guiderails.hosts import assert_allowed
+
 FACTORY_ONLY = (
     "ask_person",
     "mark_build_complete",
@@ -29,13 +31,18 @@ class WorldClient(object):
 
     def call(self, tool, args, token_kind):
         """Call one world tool, or raise before the transport runs."""
+        return self.call_at(self._mcp_url, tool, args, token_kind)
+
+    def call_at(self, url, tool, args, token_kind, gateway_url=None):
+        """Call url when it is the world host or the model gateway."""
         if not isinstance(self._mcp_url, str) or not self._mcp_url.startswith("https://"):
             raise WorldError("mcp_url must start with https://")
+        assert_allowed(url, self._mcp_url, gateway_url)
         if token_kind == "app" and tool in FACTORY_ONLY:
             raise WorldError("app token cannot call " + tool)
         token = self._attached_token(token_kind)
         payload = args if isinstance(args, dict) else {}
-        return self._transport(self._mcp_url, token, tool, payload)
+        return self._transport(url, token, tool, payload)
 
     def release_token(self, token_kind, destination):
         """Return a token for a destination. Factory stays out of checkout and the app."""

@@ -7,13 +7,24 @@ A non-zero outcome stops the sequence and marks the order failed.
 from decimal import Decimal
 
 from harness.change.kill import is_killed
+from harness.guiderails.budget import block_reason
 from harness.ledger import FAILED_BEFORE_COMMIT, append
 from harness.orders import transition
 
 DEFAULT_STAGES = ("analyse", "plan", "implement", "evaluate")
 
 
-def run_build(connection, order_id, adapter, stages=None, issue_host=None):
+def run_build(
+    connection,
+    order_id,
+    adapter,
+    stages=None,
+    issue_host=None,
+    model=False,
+    estimate=None,
+    environ=None,
+    gateway_remaining=None,
+):
     """Run the build stages for one order that is already building."""
     order = _order(connection, order_id)
     if order["state"] != "building":
@@ -28,6 +39,18 @@ def run_build(connection, order_id, adapter, stages=None, issue_host=None):
             transition(order_id, "failed", stage, "kill switch", connection)
             connection.commit()
             return {"state": "failed", "stopped": stage}
+        if model:
+            note = block_reason(
+                connection,
+                order["run_id"],
+                estimate,
+                environ,
+                gateway_remaining,
+            )
+            if note:
+                transition(order_id, "failed", stage, note, connection)
+                connection.commit()
+                return {"state": "failed", "stopped": stage}
         connection.execute(
             "UPDATE orders SET stage = ? WHERE order_id = ?",
             (stage, order_id),

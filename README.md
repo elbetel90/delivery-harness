@@ -50,6 +50,12 @@ The front door does not run the build. The worker does not serve `deliver`. The 
 
 `harness/` does not import Halden Trail rules. Those rules live in the generated app.
 
+World calls and payment calls stay on the configured world host, or on the model gateway when one is set. A different host is refused before a socket opens. This factory moves no real money and holds no real customer data.
+
+`python -m harness secret set` reads the registration secret once from stdin and writes the file named by `HARNESS_REGISTRATION_SECRET_PATH` with mode `0600`. It does not print the secret. Losing that file means registering again.
+
+`python -m harness kill <run_id>` stops the next stage for that run. It does not roll back a payment, and it does not stop a delivery that is already in flight.
+
 ## Product repositories
 
 Each product is its own repository. A stage or a deploy checks that repository out under `$WORK_DIR/products/<product_id>/<sha>`, outside this working tree, and deletes the checkout after the process or image is up.

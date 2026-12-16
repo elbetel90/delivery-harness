@@ -226,6 +226,8 @@ class BoundaryTest(unittest.TestCase):
         with self.assertRaises(WorldError):
             client.call_at("https://evil.example/mcp", "helpdesk_get_ticket", {})
         with self.assertRaises(WorldError):
+            client.call_at("https://example-payments.invalid/refund", "payments_refund", {})
+        with self.assertRaises(WorldError):
             client.call_at("http://world.example/mcp", "helpdesk_get_ticket", {})
         self.assertEqual(called, [])
         client.call("helpdesk_get_ticket", {"ticket_id": "T"})
@@ -245,6 +247,12 @@ class BoundaryTest(unittest.TestCase):
                     names = [node.module or ""]
                 for name in names:
                     self.assertNotIn("counter", name.split("."))
+
+    def test_ticket_text_stops_at_the_extractor(self):
+        source = (ROOT / "counter" / "pipeline.py").read_text()
+        self.assertIn("extract(", source)
+        tail = source.split("del customer_text", 1)[1]
+        self.assertNotIn("customer_text", tail)
 
     def test_the_service_does_not_read_the_machine_clock(self):
         banned = ("date.today", "datetime.now", "time.time")
