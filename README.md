@@ -68,8 +68,14 @@ A reviewer checks two things. The builder job spec has no holdout remote. A clon
 
 ## Third-party
 
-This section credits open-source tools and published techniques this factory uses. The Week 1 plugin from `routed-harness` (`policy/extension.mjs`) is mounted into a coding stage. It is not copied into this tree as an app.
+This section credits open-source tools and published techniques this factory uses. Direct dependencies in `harness/pyproject.toml`: none. A dependency that is only transitive is not credited by name.
 
-## Ours
+- Pi, one fresh process per coding stage. The extension is the Week 1 plugin in `routed-harness`, file `policy/extension.mjs`, graded from the frozen tag `plugin-policy-best`. It is mounted into a stage. It is not copied into this tree as an app.
+- `write_multiplier` 1.25 is that Week 1 policy. It is not a new claim.
+- A fresh process per stage, and the starting tier taken from the first message of that process, is this team's change on top of that plugin.
 
-This section names the parts written by this team, separate from the tools credited above.
+## Written by this team
+
+- `harness/` is the factory: the front door, the worker, the gate, the runtime, the change path, and the evidence pack.
+- `returns/` is the policy library a generated app may import. The factory does not import it.
+- `counter/` is the app that serves a delivery on loopback with the app token.

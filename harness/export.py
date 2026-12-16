@@ -83,6 +83,7 @@ def _document(connection, run_id):
         "questions": _questions(connection, order_ids),
         "releases": _releases(connection, product_ids),
         "deliveries": _deliveries(connection, product_ids),
+        "change_reports": _change_reports(connection, orders, product_ids),
         "ledger": _ledger(connection, product_ids),
         "mold_versions": _molds(connection, product_ids),
         "costs": _costs(connection, product_ids),
@@ -151,7 +152,7 @@ def _releases(connection, product_ids):
 def _deliveries(connection, product_ids):
     rows = _in_clause(
         connection,
-        "SELECT request_id, status, summary, served_by_version, latency "
+        "SELECT request_id, status, summary, served_by_version, latency, error "
         "FROM deliveries WHERE product_id IN (%s) ORDER BY request_id",
         product_ids,
     )
@@ -162,9 +163,37 @@ def _deliveries(connection, product_ids):
             "summary": row["summary"],
             "served_by_version": row["served_by_version"],
             "latency": row["latency"],
+            "error": row["error"],
         }
         for row in rows
     ]
+
+
+def _change_reports(connection, orders, product_ids):
+    rows = _in_clause(
+        connection,
+        "SELECT product_id, version, commit_sha, live FROM releases "
+        "WHERE product_id IN (%s) AND live = 1",
+        product_ids,
+    )
+    live = {}
+    for row in rows:
+        live[row["product_id"]] = row
+    reports = []
+    for order in orders:
+        if order.get("kind") != "change" or order.get("state") != "live":
+            continue
+        release = live.get(order.get("product_id"))
+        if release is None:
+            continue
+        reports.append(
+            {
+                "order_id": order["order_id"],
+                "version": release["version"],
+                "commit_sha": release["commit_sha"],
+            }
+        )
+    return reports
 
 
 def _ledger(connection, product_ids):
