@@ -5,10 +5,11 @@ Planner output is stored as data. It is not executed.
 
 import json
 
-from harness.discovery.catalog import CATALOG, without_rule_ids
+from harness.discovery.catalog import CATALOG
 from harness.discovery.question_plan import matched_questions
-from harness.discovery.understanding import UnderstandingPlanner
+from harness.discovery.understanding import UnderstandingPlanner, uninformative
 from harness.discovery.mold_writer import write_mold
+from harness.discovery.samples import app_tools, sample_results
 from harness.front_door.queue import enqueue
 from harness.orders import transition
 from harness.questions import list_questions
@@ -49,9 +50,12 @@ def run_discover(connection, order_id, client, planner=None, defaults=None, serv
                 assess=assess,
                 cap=CAP,
             )
-            if defaults is None:
-                defaults = without_rule_ids(CATALOG)
-    if defaults is None:
+    early = None
+    if isinstance(planner, UnderstandingPlanner):
+        # Real results first, so the questions are about rules, not about field names.
+        early = _sample(client, services, [order["request_text"], _brief(payload)])
+        planner.samples = early.get("samples") or {}
+    if defaults is None and not isinstance(planner, UnderstandingPlanner):
         defaults = CATALOG
     asked = []
     while len(asked) < CAP:
@@ -84,9 +88,20 @@ def run_discover(connection, order_id, client, planner=None, defaults=None, serv
             asked.append(item)
         if step.get("enough"):
             break
+    success = "success not yet stated"
+    understanding = _understanding(planner)
     if isinstance(planner, UnderstandingPlanner):
         planner.finish(len(asked))
-    _write(connection, order, asked, defaults, services, _understanding(planner))
+        understanding = _understanding(planner)
+        answers = _asked_so_far(connection, order_id)
+        texts = [order["request_text"], _brief(payload)] + [item["answer"] for item in answers]
+        sampled = _merge(early, _sample(client, services, texts))
+        services = _client_services(services, sampled)
+        understanding["gaps"] = _gaps(planner.understanding, sampled)
+        if defaults is None:
+            defaults = client_decisions(planner.understanding, answers)
+        success = client_success(planner.understanding, answers) or success
+    _write(connection, order, asked, defaults, services, understanding, success)
     transition(order_id, "building", "build", None, connection)
     connection.commit()
     enqueue(connection, order_id, "build")
@@ -131,7 +146,100 @@ def _understanding(planner):
     }
 
 
-def _write(connection, order, asked, defaults, services=None, understanding=None):
+def _sample(client, services, texts):
+    try:
+        return sample_results(client, services, texts)
+    except Exception as exc:
+        print("sampling failed error=%s" % str(exc)[:80], flush=True)
+        return {"samples": {}, "calls": 0, "not_sampled": []}
+
+
+def _merge(early, later):
+    """Both sampling passes; the answers may name ids the request did not."""
+    samples = dict((early or {}).get("samples") or {})
+    for name, found in (later.get("samples") or {}).items():
+        samples.setdefault(name, found)
+    missing = [name for name in later.get("not_sampled") or [] if name not in samples]
+    return {"samples": samples, "not_sampled": missing,
+            "calls": (early or {}).get("calls", 0) + later.get("calls", 0)}
+
+
+def _client_services(services, sampled):
+    """The tools the app may call, with real results from the practice copy."""
+    document = {"source": "tools/list with the factory token", "tools": app_tools(services)}
+    if isinstance(services, str):
+        try:
+            parsed = json.loads(services)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict) and parsed.get("source"):
+            document["source"] = parsed["source"]
+    document["samples"] = sampled.get("samples") or {}
+    document["samples_note"] = (
+        "Real results of the read tools on the practice copy, inner result only (the world "
+        "wraps each in the envelope and call record). Field names and values here are the "
+        "real ones; a field not shown may still exist on other records.")
+    return json.dumps(document)
+
+
+SAFE_DEFAULT = ("Until a person answers: when information the app needs is missing, ask the "
+                "customer for it; otherwise pass the ticket to a person and move no money.")
+
+
+def client_decisions(understanding, answers):
+    """Decisions from what this client's people said, never another client's catalog.
+
+    Each understood fact is a decision with its source. Each open question is a
+    marked default with the safe course. Without an understanding (the model
+    was not available) every informative answer is a decision.
+    """
+    decisions = []
+    facts = (understanding or {}).get("understood") or []
+    for index, fact in enumerate(facts, 1):
+        decisions.append({"question_id": "U%d" % index, "statement": fact["fact"],
+                          "reason": "stated by %s" % (fact.get("source") or "the request"),
+                          "is_default": False})
+    for index, item in enumerate((understanding or {}).get("open_questions") or [], 1):
+        default = item.get("default") if isinstance(item.get("default"), str) else ""
+        decisions.append({"question_id": "O%d" % index,
+                          "statement": "Open: %s Until a person answers: %s" % (
+                              item["question"], default.strip() or SAFE_DEFAULT),
+                          "reason": item.get("why") or "nobody has said yet", "is_default": True})
+    if not facts:
+        for index, item in enumerate(answers, 1):
+            if item.get("answer") and not uninformative(item["answer"]):
+                decisions.append({"question_id": "A%d" % index, "statement": item["answer"],
+                                  "reason": "stated by %s" % item.get("persona_id"),
+                                  "is_default": False})
+    if not decisions:
+        decisions.append({"question_id": "O1", "statement": SAFE_DEFAULT,
+                          "reason": "nobody answered", "is_default": True})
+    return decisions
+
+
+def client_success(understanding, answers):
+    """The client's own success measure, from the understanding or else the answers."""
+    for fact in (understanding or {}).get("understood") or []:
+        if "success" in fact["fact"].lower():
+            return fact["fact"]
+    for item in answers:
+        answer = item.get("answer") or ""
+        if "success" in item.get("question", "").lower() and answer and not uninformative(answer):
+            return answer
+    return None
+
+
+def _gaps(understanding, sampled):
+    """What the builder must not guess: open questions and read tools with no real result."""
+    gaps = [item["question"] for item in (understanding or {}).get("open_questions") or []]
+    for name in sampled.get("not_sampled") or []:
+        gaps.append("No real result of %s was seen: read only fields the result has, and "
+                    "treat a missing field as unknown, never as a value." % name)
+    return gaps
+
+
+def _write(connection, order, asked, defaults, services=None, understanding=None,
+           success="success not yet stated"):
     answers = []
     stored = list_questions(order["order_id"], connection)
     by_question = {}
@@ -156,7 +264,7 @@ def _write(connection, order, asked, defaults, services=None, understanding=None
         "1",
         rules,
         services or "services named by the factory contract guide",
-        "success not yet stated",
+        success,
         answers,
         list(defaults),
         connection,

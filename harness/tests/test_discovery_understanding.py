@@ -153,7 +153,8 @@ class HelpersTest(unittest.TestCase):
             {"name": "calendar_book", "arguments": ["idempotency_key", "slot_id"]},
             {"name": "pay_refund", "arguments": ["idempotency_key", "amount"]},
         ]})
-        batch = UnderstandingPlanner(lambda: [], services=services)(people, [])["questions"]
+        # A cap with room for every asker: this checks routing, not the round-1 trim.
+        batch = UnderstandingPlanner(lambda: [], services=services, cap=100)(people, [])["questions"]
         by_question = {}
         for item in batch:
             by_question.setdefault(item["question"], []).append(item["persona_id"])
@@ -216,6 +217,16 @@ class FirstRoundTest(unittest.TestCase):
 
 
 class LoopTest(unittest.TestCase):
+    def test_the_model_sees_the_real_results(self):
+        model = FakeModel()
+        planner = UnderstandingPlanner(lambda: [{"persona_id": "otto", "question": "q", "answer": "a"}],
+                                       assess=model)
+        planner.samples = {"bookings_get": [{"arguments": {"booking_id": "BK-1"},
+                                             "result": {"booking": {"member": True}}}]}
+        planner(PEOPLE, [])
+        planner(PEOPLE, [{"persona_id": "otto", "question": "q"}])
+        self.assertEqual(model.contexts[0]["samples"], planner.samples)
+
     def test_it_keeps_asking_until_the_model_says_enough(self):
         model = FakeModel()
         planner, rows, covered = discover(assess=model)
@@ -322,7 +333,7 @@ class WorkerTest(unittest.TestCase):
             self.assertGreater(result["questions"], 10)
             rules = json.loads(connection.execute(
                 "SELECT rules FROM mold_versions WHERE product_id = 'p-1'").fetchone()["rules"])
-            discovery = json.loads(rules["text"])["discovery"]
+            discovery = rules["discovery"]
             self.assertEqual(discovery["stopped_because"], "understood enough to build")
             self.assertTrue(discovery["understanding"]["enough"])
         finally:

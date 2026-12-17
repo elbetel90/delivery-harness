@@ -65,6 +65,9 @@ CORE = (
     ("identification", ("support", "scheduling"),
      "What does the app need to identify the customer and their record, and what should it do "
      "when that is missing?"),
+    ("statuses", ("support", "scheduling", "it"),
+     "Which statuses can a ticket, booking or job be in, exactly as your systems spell them, "
+     "and which may the app set?"),
     ("customer_groups", ("finance", "support", "scheduling", "sales"),
      "Do some customers get different treatment, such as members, subscribers, VIP or business "
      "accounts, staff, gift recipients or repeat customers? What changes for them?"),
@@ -215,6 +218,7 @@ class UnderstandingPlanner(object):
         self.understanding = None
         self.stopped_because = None
         self.people = []
+        self.samples = {}
 
     def __call__(self, people, asked):
         self.people = [
@@ -301,6 +305,7 @@ class UnderstandingPlanner(object):
             "brief": self.brief,
             "people": self.people,
             "tools": _tool_list(self.services),
+            "samples": self.samples,
             "answers": answers,
             "questions_left": self.cap - len(answers) if room is None else room,
             "round": self.round,
@@ -391,10 +396,11 @@ def _unique(batch, asked):
 ASSESS_PROMPT = (
     "You are the discovery analyst for a software delivery harness. Read discovery/context.json: "
     "the client's request, the brief, the people (id, name, role), the tools the app will call, "
-    "and every question asked so far with its answer. Decide whether the business is understood "
+    "samples (real results of the read tools on the practice copy: the real field names and "
+    "values), and every question asked so far with its answer. Decide whether the business is understood "
     "well enough to build the app, and write only discovery/understanding.json, as one JSON object:\n"
     '{"understood": [{"fact": "...", "source": "<person id or request>"}], '
-    '"open_questions": [{"persona_id": "<id>", "question": "...", "why": "..."}], '
+    '"open_questions": [{"persona_id": "<id>", "question": "...", "why": "...", "default": "..."}], '
     '"enough": true or false, "reason": "..."}\n'
     "Rules for you:\n"
     "- understood: every rule, limit, amount, date rule, approval, handoff case and reply rule "
@@ -402,12 +408,17 @@ ASSESS_PROMPT = (
     "- open_questions: what is still missing or unclear and would change a decision the app "
     "makes: a rule named but not explained, a limit or fee without its amount, a skipped rule "
     "number, conflicting answers, a tool whose use is not explained, what to do on errors or "
-    "duplicates. Check every kind of request the request text and the brief name (for example "
+    "duplicates. Never ask which field holds something a sample already shows: record it as "
+    "understood with source \"samples\". Check every kind of request the request text and the brief name (for example "
     "the kinds of messages or cases they list): any that no understood fact covers is open, and "
     "its question uses the request's own words for it, not only a rule number. "
     "One topic per question, at most 300 characters, to the person whose role fits. "
     "Never repeat a question already asked to that person. At most 12, most important first, "
-    "and no more than questions_left.\n"
+    "and no more than questions_left. Each open question's default is what the app does until "
+    "someone answers: the most likely reading of what people already said (for example, a fee "
+    "\"taken from the deposit\" means release the deposit less the fee), with concrete values; "
+    "only when nothing said points either way, the safe course: ask the customer when their "
+    "information is missing, otherwise pass the ticket to a person and move no money.\n"
     "- enough: true only when every kind of request in the brief can be decided with concrete "
     "values, and no open question would change a decision. If people keep answering that they "
     "do not know, say enough and list what stays open in reason.\n"
