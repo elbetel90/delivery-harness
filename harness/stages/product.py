@@ -25,6 +25,8 @@ from harness.stages.sequence import run_build
 
 REPO = Path(__file__).resolve().parents[2]
 PACKAGES = ("counter", "returns")
+GENERIC_SPECS = REPO / "harness" / "specs" / "generic"
+GENERIC_PACKAGES = ("counter", "rules")
 TASKS = {
     "analyse": (
         "Read mold.json. Write what the product must do in stages/analyse.txt. "
@@ -74,6 +76,42 @@ TASKS = {
         "Stay inside this directory."
     ),
 }
+GENERIC_IMPLEMENT_TASK = (
+    "Read mold.json, layout.txt, and the test modules already in this directory. "
+    "Implement the Python packages named counter and rules: counter is the plumbing the "
+    "tests in counter/tests describe, rules is this client's business. "
+    "This code may move money or change customer records, so every decision must follow "
+    "the client's rules in mold.json exactly. "
+    "mold.json services lists the world's operations with their exact argument names: call "
+    "only those operations, with exactly those arguments. "
+    "mold.json services.samples holds real results of the read tools on the practice copy: "
+    "read exactly those field names and values, never invented ones. mold.json decisions are "
+    "what this client's people said (is_default false) and the open points (is_default true, "
+    "with the safe course to take); rules.discovery.gaps lists what nobody has said: never "
+    "guess those, take the safe course. "
+    "Deliveries: POST /deliver with {kind, request_id, virtual_now, payload}. kind "
+    "\"ticket.created\" carries the ticket id (and sometimes other ids) in payload. kind "
+    "\"webhook\" carries a world event as payload {type, timestamp, data}; type "
+    "\"approval.decided\" is a person's approval decision: data holds the approval id (as "
+    "approval_id, id, or under approval) and the decision (in decision, status or approved), "
+    "and may arrive twice. Any other kind is rejected. A ticket may be delivered again with a "
+    "new request_id: decide once per ticket, build idempotency keys from the ticket and the "
+    "action (never the amount), and once money has moved for a ticket never move more for it. "
+    "Every reply names each rule the decision applied (the rule that set the amount and any "
+    "rule that required an approval or a handoff) and states each amount in dollars: what goes "
+    "back, and what was kept or charged and why. "
+    "service_unavailable may last a while: retry with growing waits for up to 60 seconds of "
+    "the delivery's 120-second deadline before giving up. "
+    "Every result the world returns has three layers: {\"ok\": true, \"error\": null, "
+    "\"grade\": null, \"data\": {\"status\": \"ok\", \"replayed\": false, \"tool\": <name>, "
+    "\"response\": <result>}}. Read the result from data.response, on every call. A failure "
+    "still says ok true: data.status \"error\" with response {\"error\": <code>} means the call "
+    "did nothing; service_unavailable is an outage: retry it with the same idempotency key. "
+    "The answers in mold.json are what the client's people said; where one disagrees with "
+    "a decision marked is_default, follow the answer. "
+    "Do not change files under a tests directory. "
+    "Stay inside this directory."
+)
 VERDICT_TASK = (
     " verdict.json lists held-out checks the last release failed; each id names the rule "
     "it tests. Re-read those rules in mold.json and fix that behaviour."
@@ -92,6 +130,56 @@ LAYOUT = (
     "counter: cents, env, helpdesk, kinds, payments, pipeline, server, store, teamchat, world\n"
     "returns: decide, decision, extract, money, render, versions\n"
 )
+GENERIC_LAYOUT = (
+    "Packages to implement, besides the tests that are already here:\n"
+    "counter: the plumbing every app needs: env (refuse factory secrets), world (the MCP "
+    "client and unwrap), store (effects recorded once), kinds (delivery kinds), server "
+    "(/health and /deliver), pipeline (one delivery end to end), __main__ (python -m counter)\n"
+    "rules: this client's business rules from mold.json, one module per concern; "
+    "name the modules after the client's own words\n"
+)
+
+
+def build_profile(checkout, app_root=None):
+    """Which example tests and packages a build uses, read from the checkout's mold.json.
+
+    A client whose discovery ran the understanding loop is built from the generic
+    plumbing tests and a rules package. Halden, whose discovery used the fixed
+    plan, keeps its own tests from the repository.
+    """
+    if _understood(Path(checkout) / "mold.json"):
+        return {"name": "generic", "packages": GENERIC_PACKAGES, "specs": GENERIC_SPECS,
+                "layout": GENERIC_LAYOUT}
+    return {"name": "halden", "packages": PACKAGES,
+            "specs": Path(app_root) if app_root is not None else REPO, "layout": LAYOUT}
+
+
+def _understood(path):
+    try:
+        mold = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return False
+    return discovery_record(mold.get("rules") if isinstance(mold, dict) else None) is not None
+
+
+def discovery_record(rules, depth=0):
+    """The understanding loop's record in a mold's rules, or None.
+
+    A change mold keeps the previous rules under "text", sometimes as a JSON
+    string, so the record is looked for through those layers.
+    """
+    if depth > 5:
+        return None
+    if isinstance(rules, str):
+        try:
+            rules = json.loads(rules)
+        except ValueError:
+            return None
+    if not isinstance(rules, dict):
+        return None
+    if isinstance(rules.get("discovery"), dict):
+        return rules["discovery"]
+    return discovery_record(rules.get("text"), depth + 1)
 
 
 def build_product(
@@ -205,7 +293,7 @@ def examples_pass(checkout, timeout=180):
 def example_modules(checkout):
     """Every test module the example tests placed in the checkout, by dotted name."""
     names = []
-    for package in PACKAGES:
+    for package in build_profile(checkout)["packages"]:
         folder = Path(checkout) / package / "tests"
         for path in sorted(folder.glob("test_*.py")):
             names.append("%s.tests.%s" % (package, path.stem))
@@ -273,13 +361,16 @@ def main(argv):
 
 def _stage(connection, dest, context, source, timeout, checker, app_root, plugin_dir, state):
     stage = context["stage"]
+    profile = build_profile(dest, app_root)
     task = TASKS.get(stage, "Read mold.json. Stay inside this directory.")
+    if stage == "implement" and profile["name"] == "generic":
+        task = GENERIC_IMPLEMENT_TASK
     if stage == "implement" and _failed_verdict(dest):
         task = task + VERDICT_TASK
     specs = stage == "implement" and checker is examples_pass
     if specs:
-        _place_specs(app_root, dest)
-        _write_layout(dest)
+        _place_specs(profile, dest)
+        _write_layout(dest, profile)
     attempts = IMPLEMENT_ATTEMPTS if specs else 1
     child = _blank()
     passed = False
@@ -313,7 +404,7 @@ def _stage(connection, dest, context, source, timeout, checker, app_root, plugin
                 child["tokens"],
             )
         if specs:
-            _place_specs(app_root, dest)
+            _place_specs(profile, dest)
             ok, report = example_report(dest)
             if str(child.get("outcome")) == "0" and ok:
                 passed = True
@@ -405,10 +496,10 @@ def _note(dest, stage, run_id):
     path.write_text("stage %s\nrun %s\n" % (stage, run_id))
 
 
-def _place_specs(app_root, dest):
+def _place_specs(profile, dest):
     """Copy the example tests into the checkout. Implementation modules stay out."""
-    root = Path(app_root)
-    for name in PACKAGES:
+    root = Path(profile["specs"])
+    for name in profile["packages"]:
         source = root / name / "tests"
         if not source.is_dir():
             raise ValueError("example tests are missing")
@@ -427,10 +518,10 @@ def _place_specs(app_root, dest):
         )
 
 
-def _write_layout(dest):
+def _write_layout(dest, profile):
     path = dest / "layout.txt"
     if not path.is_file():
-        path.write_text(LAYOUT)
+        path.write_text(profile["layout"])
 
 
 def _write_check(dest, report):

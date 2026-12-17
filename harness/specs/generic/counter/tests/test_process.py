@@ -1,0 +1,151 @@
+"""python -m counter: the harness's contract with every app, whatever the client.
+
+It exits on a factory secret, prints BIND= and PORT=, answers the health probe,
+and serves /deliver only with the app token. The harness's health probe and its
+smoke delivery carry no ticket: the app must decline them without calling the world.
+"""
+
+import json
+import os
+import select
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class ProcessTest(unittest.TestCase):
+    def _exits(self, secret):
+        proc = subprocess.run(
+            [sys.executable, "-m", "counter"],
+            cwd=str(ROOT),
+            env=_env(dict(secret, APP_TOKEN="app-tok")),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=5,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertNotIn(b"BIND=", proc.stdout)
+
+    def test_a_factory_token_or_registration_secret_exits_before_listen(self):
+        self._exits({"FACTORY_TOKEN": "factory-token-value"})
+        self._exits({"REGISTRATION_SECRET": "reg-secret-value"})
+
+    def test_health_smoke_and_the_app_token(self):
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "counter"],
+            cwd=str(ROOT),
+            env=_env({"APP_TOKEN": "app-tok", "PORT": "0"}),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        try:
+            bind, port = _banner(proc)
+            # Loopback by default: the harness refuses any other bind, BIND set or not.
+            self.assertEqual(bind, "127.0.0.1")
+            probe = {"fixture": "E5", "final_sale": True, "reason": "changed mind"}
+            status, health = _post(port, "/health", probe)
+            self.assertEqual(status, 200)
+            self.assertEqual((health["pass"], health["action"], health["mutating"]), (True, "decline", []))
+            status, smoke = _post(port, "/deliver", {
+                "kind": "ticket.created", "virtual_now": "2026-12-14T00:00:00Z",
+                "request_id": "smoke-1", "payload": probe}, "app-tok")
+            self.assertEqual(status, 200)
+            self.assertEqual((smoke["status"], smoke["summary"]), ("handled", "decline"))
+            status, unknown = _post(port, "/deliver", {
+                "kind": "no.such.kind", "virtual_now": "2026-12-14T00:00:00Z",
+                "request_id": "x-1", "payload": {}}, "app-tok")
+            self.assertEqual(status, 200)
+            self.assertEqual(unknown["status"], "rejected")
+            # World events arrive as kind "webhook"; an approval for an unknown id is still a known kind.
+            status, event = _post(port, "/deliver", {
+                "kind": "webhook", "virtual_now": "2026-12-14T00:00:00Z", "request_id": "webhook:wh-1",
+                "payload": {"type": "approval.decided", "timestamp": "2026-12-14T00:00:00Z",
+                            "data": {"approval_id": "ap-none", "decision": "approved"}}}, "app-tok")
+            self.assertEqual(status, 200)
+            self.assertNotEqual(event.get("summary"), "unknown kind")
+            denied, _body = _post(port, "/deliver", {
+                "kind": "ticket.created", "virtual_now": "2026-12-14T00:00:00Z",
+                "request_id": "x-2", "payload": {}})
+            self.assertEqual(denied, 401)
+        finally:
+            _stop(proc)
+
+
+def _env(updates):
+    env = os.environ.copy()
+    env.pop("BIND", None)
+    env.pop("FACTORY_TOKEN", None)
+    env.pop("REGISTRATION_SECRET", None)
+    env["PYTHONUNBUFFERED"] = "1"
+    env.update(updates)
+    return env
+
+
+def _banner(proc):
+    pending = b""
+    bind = None
+    port = None
+    deadline = time.time() + 5
+    while time.time() < deadline and (bind is None or port is None):
+        if proc.poll() is not None:
+            break
+        ready, _, _ = select.select([proc.stdout], [], [], 0.2)
+        if not ready:
+            continue
+        chunk = os.read(proc.stdout.fileno(), 4096)
+        if not chunk:
+            break
+        pending += chunk
+        while b"\n" in pending and (bind is None or port is None):
+            line, pending = pending.split(b"\n", 1)
+            text = line.decode("utf-8", "replace").strip()
+            if text.startswith("BIND="):
+                bind = text.split("=", 1)[1].strip()
+            elif text.startswith("PORT="):
+                port = int(text.split("=", 1)[1].strip())
+    if bind is None or port is None:
+        err = b""
+        if proc.poll() is not None and proc.stderr is not None:
+            err = proc.stderr.read()
+        raise AssertionError("process did not listen: %s" % err.decode("utf-8", "replace"))
+    return bind, port
+
+
+def _post(port, path, payload, token=None):
+    data = json.dumps(payload).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    request = Request("http://127.0.0.1:%s%s" % (port, path), data=data, headers=headers)
+    try:
+        response = urlopen(request, timeout=2)
+        raw = response.read()
+        return response.getcode(), json.loads(raw.decode("utf-8"))
+    except HTTPError as exc:
+        raw = exc.read()
+        return exc.code, json.loads(raw.decode("utf-8"))
+
+
+def _stop(proc):
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=2)
+    if proc.stdout:
+        proc.stdout.close()
+    if proc.stderr:
+        proc.stderr.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
