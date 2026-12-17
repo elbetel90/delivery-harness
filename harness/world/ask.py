@@ -39,7 +39,8 @@ def _answer(result):
     if isinstance(result, str):
         return result
     if isinstance(result, dict):
-        for key in ("answer", "reply", "text", "message", "content", "response"):
+        # The world's envelope, {"ok", "data": {"answer": ...}, "error", "grade"}, is read through data.
+        for key in ("answer", "reply", "text", "message", "content", "response", "data"):
             value = result.get(key)
             if isinstance(value, str) and value.strip():
                 return value

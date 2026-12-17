@@ -207,6 +207,7 @@ class Jobs(object):
         command = [sys.executable, "-m", PACKAGES[0]]
         extra = {
             "PYTHONPATH": str(folder),
+            "BIND": "127.0.0.1",
             "WORLD_MCP_URL": run["mcp_url"] or "",
             "APP_STATE_DIR": str(self._state_dir(order["product_id"])),
             "POLICY_VERSION": policy_version(connection, order["product_id"]),

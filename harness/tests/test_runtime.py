@@ -2,6 +2,7 @@
 
 import json
 import os
+from pathlib import Path
 import shutil
 import socket
 import sys
@@ -190,6 +191,28 @@ class RuntimeTest(unittest.TestCase):
         socket.create_connection((BIND, second["port"]), 1).close()
         self.assertTrue(self.supervisor.running("product-1", "blue"))
         self.assertTrue(self.supervisor.running("product-1", "green"))
+        connection.close()
+
+    def test_a_release_runs_its_own_package_not_the_harness_checkouts(self):
+        """python -m counter from the harness checkout once ran the checkout's counter."""
+        release = os.path.join(self.root, "release")
+        os.makedirs(os.path.join(release, "counter"))
+        open(os.path.join(release, "counter", "__init__.py"), "w").close()
+        seen = os.path.join(self.root, "ran")
+        with open(os.path.join(release, "counter", "__main__.py"), "w") as handle:
+            handle.write("import os\nopen(os.environ['HARNESS_STUB_SEEN'], 'w').write(__file__)\n" + STUB)
+        connection = self._connect()
+        self._release(connection, "product-1", "blue")
+        connection.commit()
+        here = os.getcwd()
+        os.chdir(str(Path(__file__).resolve().parents[2]))
+        try:
+            self.supervisor.start(connection, "product-1", "blue", [sys.executable, "-m", "counter"],
+                                  extra_env={"PYTHONPATH": release, "HARNESS_STUB_SEEN": seen})
+        finally:
+            os.chdir(here)
+        with open(seen) as handle:
+            self.assertTrue(handle.read().startswith(release))
         connection.close()
 
     def test_open_bind_is_refused(self):

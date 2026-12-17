@@ -265,6 +265,21 @@ class MoldAndDefaultsTest(unittest.TestCase):
             connection.close()
             os.unlink(path)
 
+    def test_discovery_fields_stay_fields_in_the_mold(self):
+        connection, path = _database()
+        try:
+            _product(connection, "product-1")
+            handed = json.dumps({"text": "rent bikes", "discovery": {"rounds": 3}})
+            document = write_mold("product-1", "1", handed, "services", "pending", [],
+                                  [by_id("B8")], connection)
+            rules = json.loads(document["rules"])
+            self.assertEqual(rules["text"], "rent bikes")
+            self.assertEqual(rules["discovery"], {"rounds": 3})
+            self.assertEqual(rules["raw_answers"], [])
+        finally:
+            connection.close()
+            os.unlink(path)
+
     def test_unanswered_approval_equality_inserts_b21(self):
         connection, path = _database()
         try:

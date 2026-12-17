@@ -37,6 +37,11 @@ class AnswerTest(unittest.TestCase):
         self.assertEqual(_answer({"reply": "Thirty days."}), "Thirty days.")
         self.assertEqual(_answer({"message": {"text": "From delivery."}}), "From delivery.")
 
+    def test_an_answer_inside_the_worlds_envelope_is_the_text(self):
+        wrapped = {"ok": True, "error": None, "grade": None,
+                   "data": {"answer": "R2: $15 per late day.", "persona_id": "otto", "question": "Fees?"}}
+        self.assertEqual(_answer(wrapped), "R2: $15 per late day.")
+
     def test_an_unknown_answer_is_kept_not_lost(self):
         self.assertIn("days", _answer({"turn": {"days": 30}}))
 
