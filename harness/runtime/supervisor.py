@@ -53,6 +53,7 @@ class Supervisor:
                 stdout=subprocess.PIPE,
                 stderr=log,
                 env=env,
+                cwd=_release_folder(env),
             )
         finally:
             if hasattr(log, "close"):
@@ -102,6 +103,20 @@ class Supervisor:
 
 
 _SECRET_MARKS = ("TOKEN", "SECRET", "PRIVATE_KEY", "CREDENTIAL", "API_KEY", "RELAY_KEY", "PASSWORD")
+
+
+def _release_folder(env):
+    """Where the app starts. python -m puts the working folder first on sys.path,
+    so a release started from the harness checkout would import the harness's
+    own packages instead of the release. The release folder (its PYTHONPATH)
+    is the working folder; without one, an empty folder is, never the checkout."""
+    folder = env.get("PYTHONPATH", "").split(os.pathsep)[0]
+    if folder and os.path.isdir(folder):
+        return folder
+    return _EMPTY
+
+
+_EMPTY = os.path.join(os.path.sep, "tmp") if os.path.isdir(os.path.join(os.path.sep, "tmp")) else os.path.sep
 
 
 def _child_env(app_token, extra_env):
