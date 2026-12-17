@@ -78,7 +78,20 @@ class Jobs(object):
     def discover(self, connection, order_id):
         run = _run_for(connection, order_id)
         services = self.world_tools(run)
-        return run_discover(connection, order_id, self._client(run), services=services)
+        order = _order(connection, order_id)
+        return run_discover(connection, order_id, self._client(run), services=services,
+                            assess=self._assessor(order["product_id"]))
+
+    def _assessor(self, product_id):
+        """The model that judges discovery, or None in a dry run or without the router."""
+        from harness.discovery.understanding import PiAssessor
+        from harness.stages.plugin import plugin_directory
+
+        if self.environ.get("HARNESS_BUILD_CMD") or plugin_directory(self.environ) is None:
+            return None
+        folder = Path(self._work_root()) / "discovery" / str(product_id)
+        folder.mkdir(parents=True, exist_ok=True)
+        return PiAssessor(folder, environ=self.environ)
 
     def world_tools(self, run):
         """The world's tools/list for the factory token, as the mold's services. None when unreadable."""

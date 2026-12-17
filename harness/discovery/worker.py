@@ -6,7 +6,8 @@ Planner output is stored as data. It is not executed.
 import json
 
 from harness.discovery.catalog import CATALOG, without_rule_ids
-from harness.discovery.generic import select_planner
+from harness.discovery.question_plan import matched_questions
+from harness.discovery.understanding import UnderstandingPlanner
 from harness.discovery.mold_writer import write_mold
 from harness.front_door.queue import enqueue
 from harness.orders import transition
@@ -17,11 +18,13 @@ from harness.world.view import apply_view
 CAP = 60
 
 
-def run_discover(connection, order_id, client, planner=None, defaults=None, services=None):
+def run_discover(connection, order_id, client, planner=None, defaults=None, services=None, assess=None):
     """Discover for one order. A non-https mcp_url never calls view.
 
     services, when given, is the world's own tool list (names and argument
     schemas) and is stored in the mold so the builder calls the real API.
+    assess, when given, judges after each round whether the business is
+    understood well enough to build (see harness.discovery.understanding).
     """
     order = _order(connection, order_id)
     if order["state"] == "queued":
@@ -33,10 +36,21 @@ def run_discover(connection, order_id, client, planner=None, defaults=None, serv
     people = apply_view(connection, order["run_id"], payload)
     connection.commit()
     if planner is None:
-        plan = select_planner(people)
-        planner = _fixed_plan(plan)
-        if defaults is None and plan is not None and _is_generic(plan):
-            defaults = without_rule_ids(CATALOG)
+        plan = matched_questions(people)
+        if plan is not None:
+            planner = _fixed_plan(plan)
+        else:
+            # Not the Halden people: keep asking until the business is understood.
+            planner = UnderstandingPlanner(
+                lambda: _asked_so_far(connection, order_id),
+                request=order["request_text"],
+                brief=_brief(payload),
+                services=services,
+                assess=assess,
+                cap=CAP,
+            )
+            if defaults is None:
+                defaults = without_rule_ids(CATALOG)
     if defaults is None:
         defaults = CATALOG
     asked = []
@@ -70,7 +84,9 @@ def run_discover(connection, order_id, client, planner=None, defaults=None, serv
             asked.append(item)
         if step.get("enough"):
             break
-    _write(connection, order, asked, defaults, services)
+    if isinstance(planner, UnderstandingPlanner):
+        planner.finish(len(asked))
+    _write(connection, order, asked, defaults, services, _understanding(planner))
     transition(order_id, "building", "build", None, connection)
     connection.commit()
     enqueue(connection, order_id, "build")
@@ -89,13 +105,33 @@ def _fixed_plan(plan):
     return planner
 
 
-def _is_generic(plan):
-    if not plan:
-        return False
-    return plan[0]["question"] == "What do you decide?"
+def _asked_so_far(connection, order_id):
+    return [
+        {"persona_id": row["persona_id"], "question": row["question"], "answer": row["answer"]}
+        for row in list_questions(order_id, connection)
+    ]
 
 
-def _write(connection, order, asked, defaults, services=None):
+def _brief(payload):
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    scenario = data.get("scenario") if isinstance(data, dict) else None
+    if isinstance(scenario, dict):
+        return str(scenario.get("brief") or "")
+    return str(data.get("brief") or "") if isinstance(data, dict) else ""
+
+
+def _understanding(planner):
+    """What the understanding loop concluded, for the mold. None for a fixed plan."""
+    if not isinstance(planner, UnderstandingPlanner):
+        return None
+    return {
+        "understanding": planner.understanding,
+        "stopped_because": planner.stopped_because,
+        "rounds": planner.round,
+    }
+
+
+def _write(connection, order, asked, defaults, services=None, understanding=None):
     answers = []
     stored = list_questions(order["order_id"], connection)
     by_question = {}
@@ -111,7 +147,10 @@ def _write(connection, order, asked, defaults, services=None):
         if question_id:
             entry["question_id"] = question_id
         answers.append(entry)
-    rules = json.dumps({"text": order["request_text"]})
+    document = {"text": order["request_text"]}
+    if understanding is not None:
+        document["discovery"] = understanding
+    rules = json.dumps(document)
     write_mold(
         order["product_id"],
         "1",
