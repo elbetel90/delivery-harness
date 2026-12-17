@@ -45,7 +45,8 @@ def write_mold(
                 {
                     "statement": item["statement"],
                     "reason": item["reason"],
-                    "is_default": True,
+                    # A decision taken from what a person said is not a default.
+                    "is_default": item.get("is_default", True),
                     "question_id": question_id,
                 }
             )
@@ -61,10 +62,8 @@ def write_mold(
                 "answer": "no person answered",
             }
         ]
-    rules_document = {
-        "text": rules,
-        "raw_answers": _raw_answers(answers),
-    }
+    rules_document = _rules_document(rules)
+    rules_document["raw_answers"] = _raw_answers(answers)
     return store(
         product,
         version,
@@ -75,6 +74,19 @@ def write_mold(
         stored_answers,
         connection,
     )
+
+
+def _rules_document(rules):
+    """Discovery hands its rules as a JSON object (the request text, and for a new
+    client the understanding); keep its fields as fields, not as one escaped string."""
+    if isinstance(rules, str):
+        try:
+            parsed = json.loads(rules)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict) and "text" in parsed:
+            return dict(parsed)
+    return {"text": rules}
 
 
 def _success(success_measures, answers):
