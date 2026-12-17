@@ -19,6 +19,7 @@ from harness.config import load_config
 from harness.migrate import apply, connect
 from harness.stages.adapter import openrouter_key, StageTimeout, record_evidence, run_child
 from harness.stages.commit import stage_commit
+from harness.stages.plugin import plugin_directory
 from harness.stages.repos import LOCAL_IDENTITY, create_product_repo, select_host
 from harness.stages.sequence import run_build
 
@@ -114,9 +115,9 @@ def build_product(
     if plugin_dir is not None:
         source["ROUTED_HARNESS_POLICY"] = str(plugin_dir)
     elif not source.get("ROUTED_HARNESS_POLICY"):
-        candidate = Path.home() / "projs/10-academy/routed-harness/policy"
-        if (candidate / "extension.mjs").is_file():
-            source["ROUTED_HARNESS_POLICY"] = str(candidate)
+        found = plugin_directory(source)
+        if found is not None:
+            source["ROUTED_HARNESS_POLICY"] = str(found)
     limit = int(timeout if timeout is not None else source.get("HARNESS_STAGE_TIMEOUT") or 600)
     check = checker if checker is not None else examples_pass
     packages = Path(app_root) if app_root is not None else REPO

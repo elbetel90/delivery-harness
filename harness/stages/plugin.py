@@ -16,8 +16,17 @@ PI_PROVIDER = "openrouter"
 PI_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
 
 
+# The Week 1 routed-harness checkout on the operator's machine.
+LOCAL_POLICY = Path.home() / "projs" / "10-academy" / "routed-harness" / "policy"
+
+
 def plugin_directory(environ=None):
-    """Return the pinned policy directory, or None when it is not installed."""
+    """Return the pinned policy directory, or None when it is not installed.
+
+    ROUTED_HARNESS_POLICY wins; then /opt/routed-harness/policy; then the
+    operator's local routed-harness checkout. The build and discovery both
+    find the router through here.
+    """
     source = os.environ if environ is None else environ
     configured = source.get("ROUTED_HARNESS_POLICY")
     if configured:
@@ -25,6 +34,8 @@ def plugin_directory(environ=None):
     default = Path("/opt/routed-harness/policy")
     if (default / "evaluate.mjs").is_file():
         return default
+    if (LOCAL_POLICY / "extension.mjs").is_file():
+        return LOCAL_POLICY
     return None
 
 

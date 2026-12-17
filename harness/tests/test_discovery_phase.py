@@ -5,7 +5,7 @@ import unittest
 
 from harness.discovery.catalog import CATALOG, by_id
 from harness.discovery.change import question_count, write_change_mold
-from harness.discovery.generic import questions_for, select_planner
+from harness.discovery.understanding import UnderstandingPlanner
 from harness.discovery.mold_writer import SUCCESS_PHRASE, write_mold
 from harness.discovery.question_plan import QUESTIONS, matched_questions
 from harness.discovery.sufficiency import SLOTS, slot_decisions, sufficient
@@ -159,14 +159,13 @@ class QuestionPlanTest(unittest.TestCase):
         self.assertNotIn("172", blob)
         self.assertNotIn("43.43", blob)
 
-    def test_other_personas_decline_and_the_generic_plan_runs(self):
+    def test_other_personas_decline_and_the_understanding_plan_runs(self):
         people = [
             {"id": "ada", "display_name": "Ada"},
             {"id": "bo", "display_name": "Bo"},
         ]
         self.assertIsNone(matched_questions(people))
-        selected = select_planner(people)
-        self.assertEqual(selected, questions_for(people))
+        selected = UnderstandingPlanner(lambda: [])(people, [])["questions"]
         self.assertEqual(
             sorted(set(item["persona_id"] for item in selected)),
             ["ada", "bo"],
