@@ -79,6 +79,7 @@ def finish_deploy(
             "payload": E5_FIXTURE if probe_payload is None else probe_payload,
         },
         connection,
+        hold=False,
     )
     if smoke.get("status") == "handled" and smoke.get("summary") == "decline":
         mark_build_complete(

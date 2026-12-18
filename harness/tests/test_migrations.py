@@ -25,6 +25,7 @@ class MigrationTest(unittest.TestCase):
                 "011_release_process.sql",
             "012_relay_messages.sql",
             "013_world_order_id.sql",
+            "014_order_time.sql",
             ],
         )
         delivery_columns = [

@@ -90,6 +90,7 @@ def finish_change(
             "payload": E5_FIXTURE if probe_payload is None else probe_payload,
         },
         connection,
+        hold=False,
     )
     if smoke.get("status") == "handled" and smoke.get("summary") == "decline":
         report_change_live(client, world_order_id(connection, order_id), version, release["commit_sha"])

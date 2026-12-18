@@ -35,6 +35,7 @@ def write_change_mold(
     change_text,
     extra_decisions=None,
     policy_version=None,
+    changed_at=None,
 ):
     """Write the next mold version linked to the previous one."""
     previous = read(product, previous_version, connection)
@@ -89,6 +90,8 @@ def write_change_mold(
     }
     if policy_version:
         rules_body["policy_version"] = policy_version
+    if changed_at:
+        rules_body["changed_at"] = changed_at
     if extra_decisions:
         rules_body["changes"] = [item["statement"] for item in extra_decisions]
     rules = json.dumps(rules_body)
