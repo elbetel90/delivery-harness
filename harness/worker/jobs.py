@@ -11,6 +11,8 @@ reads the app token from the run row. No handler reads product source.
 """
 
 import json
+import time
+import re
 import os
 import shlex
 import subprocess
@@ -93,7 +95,10 @@ class Jobs(object):
 
     def discover(self, connection, order_id):
         run = _run_for(connection, order_id)
-        services = self.world_tools(run)
+        named = connection.execute(
+            "SELECT client_name, run_id FROM orders WHERE order_id = ?", (order_id,)
+        ).fetchone()
+        services = self.world_tools(run, named["client_name"], named["run_id"])
         order = _order(connection, order_id)
         return run_discover(connection, order_id, self._client(run), services=services,
                             assess=self._assessor(order["product_id"]))
@@ -109,8 +114,11 @@ class Jobs(object):
         folder.mkdir(parents=True, exist_ok=True)
         return PiAssessor(folder, environ=self.environ)
 
-    def world_tools(self, run):
-        """The world's tools/list for the factory token, as the mold's services. None when unreadable."""
+    def world_tools(self, run, client_name=None, run_id=None):
+        """The world's tools/list for the factory token, as the mold's services. None when unreadable.
+
+        The full list as the world returned it is also kept in a file (see save_tools_list).
+        """
         url = run["mcp_url"] or ""
         if not url.startswith("https://") or not run["factory_token"]:
             return None
@@ -119,6 +127,8 @@ class Jobs(object):
         except Exception as exc:
             emit("warning", event="world_tools", error=type(exc).__name__)
             return None
+        if run_id:
+            self.save_tools_list(tools, url, client_name, run_id)
         listed = []
         for tool in tools or []:
             if not isinstance(tool, dict) or not tool.get("name"):
@@ -280,6 +290,29 @@ class Jobs(object):
         root = self.environ.get("HARNESS_REPO_ROOT") or str(Path(self._work_root()) / "repos")
         return select_host(self.environ, root)
 
+    def save_tools_list(self, tools, url, client_name, run_id):
+        """Write the world's tools/list, schemas and all, to a file to keep. Never the token."""
+        folder = Path(self.environ.get("HARNESS_TOOLS_DIR")
+                      or Path.home() / ".local" / "share" / "delivery-harness" / "tools")
+        name = "%s-%s.json" % (_slug(client_name or "client"), _slug(run_id))
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / name
+            listed = [tool for tool in tools or [] if isinstance(tool, dict)]
+            path.write_text(json.dumps({
+                "client_name": client_name,
+                "run_id": run_id,
+                "mcp_url": url,
+                "saved_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "count": len(listed),
+                "tools": listed,
+            }, indent=2, sort_keys=True))
+            print("world tools list saved: %s (%d tools)" % (path, len(listed)), flush=True)
+            return path
+        except OSError as exc:
+            emit("warning", event="world_tools_saved", error=type(exc).__name__)
+            return None
+
     def _work_root(self):
         return self.environ.get("HARNESS_WORK_DIR") or str(Path.home() / ".cache" / "delivery-harness")
 
@@ -388,6 +421,10 @@ def _order_time(connection, order_id):
 def _virtual_now(connection, run_id):
     row = connection.execute("SELECT virtual_now FROM runs WHERE run_id = ?", (run_id,)).fetchone()
     return row["virtual_now"] if row is not None else None
+
+
+def _slug(text):
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", str(text)).strip("-").lower() or "unnamed"
 
 
 def _run_for(connection, order_id):

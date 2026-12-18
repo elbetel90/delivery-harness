@@ -62,6 +62,9 @@ def handle_webhook(app, body):
         return handle_approval(app, nested)
     if isinstance(payload, dict) and payload.get("type") == "refund.settled":
         return {"status": "handled", "summary": "recorded"}
+    if isinstance(payload, dict) and payload.get("type"):
+        # Another world event: acknowledged, no work (the Factory contract).
+        return {"status": "handled", "summary": "acknowledged " + str(payload.get("type"))}
     return {"status": "rejected", "summary": "unknown kind"}
 
 

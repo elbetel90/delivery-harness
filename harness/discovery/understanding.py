@@ -68,6 +68,9 @@ CORE = (
     ("statuses", ("support", "scheduling", "it"),
      "Which statuses can a ticket, booking or job be in, exactly as your systems spell them, "
      "and which may the app set?"),
+    ("scheduled_work", ("ops", "scheduling", "it"),
+     "Does the app run any scheduled jobs, such as a daily summary, a weekly report or a report "
+     "for another team? For each: when it is due, what it reads, what it produces and where it goes."),
     ("customer_groups", ("finance", "support", "scheduling", "sales"),
      "Do some customers get different treatment, such as members, subscribers, VIP or business "
      "accounts, staff, gift recipients or repeat customers? What changes for them?"),
