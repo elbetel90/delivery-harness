@@ -6,6 +6,10 @@ smoke delivery carry no ticket: the app must decline them without calling the wo
 """
 
 import json
+import ssl
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 import select
 import subprocess
@@ -77,6 +81,9 @@ class ProcessTest(unittest.TestCase):
         finally:
             _stop(proc)
 
+    def test_the_smoke_delivery_does_not_change_later_tickets(self):
+        _smoke_then_ticket(self, {"APP_TOKEN": "app-tok", "PORT": "0"})
+
 
 def _env(updates):
     env = os.environ.copy()
@@ -145,6 +152,84 @@ def _stop(proc):
         proc.stdout.close()
     if proc.stderr:
         proc.stderr.close()
+
+
+class _World(BaseHTTPRequestHandler):
+    """A stand-in world: it records each call and answers that the record is not found."""
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.server.calls.append(raw)
+        try:
+            ident = json.loads(raw.decode("utf-8")).get("id")
+        except (ValueError, AttributeError):
+            ident = None
+        text = json.dumps({"ok": True, "error": None, "grade": None,
+                           "data": {"status": "error", "replayed": False, "tool": "any",
+                                    "response": {"error": "not_found"}}})
+        body = json.dumps({"jsonrpc": "2.0", "id": ident,
+                           "result": {"content": [{"type": "text", "text": text}]}}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        return
+
+
+def _smoke_then_ticket(case, env):
+    """The harness's smoke delivery must not change how later tickets are served:
+    a real ticket after it still goes to the world at WORLD_MCP_URL."""
+    folder = tempfile.mkdtemp()
+    cert, key = os.path.join(folder, "cert.pem"), os.path.join(folder, "key.pem")
+    config = os.path.join(folder, "openssl.cnf")
+    with open(config, "w") as handle:
+        handle.write("[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=localhost\n"
+                     "[ext]\nsubjectAltName=DNS:localhost,IP:127.0.0.1\nbasicConstraints=critical,CA:TRUE\n")
+    try:
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key,
+                        "-out", cert, "-days", "1", "-config", config],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError):
+        case.skipTest("openssl is not available to make a test certificate")
+    world = HTTPServer(("127.0.0.1", 0), _World)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    world.socket = context.wrap_socket(world.socket, server_side=True)
+    world.calls = []
+    threading.Thread(target=world.serve_forever, daemon=True).start()
+    env = dict(env, SSL_CERT_FILE=cert,
+               WORLD_MCP_URL="https://127.0.0.1:%s/mcp" % world.server_address[1])
+    proc = subprocess.Popen([sys.executable, "-m", "counter"], cwd=str(ROOT), env=_env(env),
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        _bind, port = _banner(proc)
+        probe = {"fixture": "E5", "final_sale": True, "reason": "changed mind"}
+        _post(port, "/deliver", {"kind": "ticket.created", "virtual_now": "2026-12-14T00:00:00Z",
+                                 "request_id": "smoke-1", "payload": probe}, "app-tok")
+        case.assertEqual(world.calls, [], "the smoke delivery must not call the world")
+        ticket = {"kind": "ticket.created", "virtual_now": "2026-12-14T00:00:00Z",
+                  "request_id": "real-1", "payload": {"ticket_id": "T-1001"}}
+        threading.Thread(target=_quiet_post, args=(port, ticket), daemon=True).start()
+        deadline = time.time() + 10
+        while not world.calls and time.time() < deadline:
+            time.sleep(0.05)
+        case.assertTrue(world.calls, "after the smoke delivery a real ticket must still call the world")
+    finally:
+        _stop(proc)
+        world.shutdown()
+        world.server_close()
+
+
+def _quiet_post(port, payload):
+    try:
+        data = json.dumps(payload).encode("utf-8")
+        urlopen(Request("http://127.0.0.1:%s/deliver" % port, data=data, headers={
+            "Content-Type": "application/json", "Authorization": "Bearer app-tok"}), timeout=15).read()
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":

@@ -262,6 +262,9 @@ class BoundaryTest(unittest.TestCase):
         for path in root.rglob("*.py"):
             if "__pycache__" in path.parts:
                 continue
+            # harness/specs holds example tests copied into each app's checkout; they test the app.
+            if path.relative_to(root).parts[0] == "specs":
+                continue
             tree = ast.parse(path.read_text())
             for node in ast.walk(tree):
                 names = []
