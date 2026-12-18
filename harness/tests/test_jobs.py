@@ -174,6 +174,21 @@ class JobsTest(unittest.TestCase):
         self.assertIn("order_id", tool["required"])
         self.assertNotIn("factory-token-value", json.dumps(services))
 
+    def test_the_full_tools_list_is_kept_in_a_file_without_the_token(self):
+        listed = [{"name": "payments_get", "description": "Read one payment",
+                   "inputSchema": {"type": "object", "properties": {"payment_id": {"type": "string"}},
+                                   "required": ["payment_id"]}}]
+        folder = tempfile.mkdtemp()
+        jobs = Jobs(self.database, environ={"HARNESS_TOOLS_DIR": folder}, supervisor=_NoSupervisor(),
+                    transport=self._refuse, lister=lambda url, token: listed)
+        jobs.world_tools(self._run_row(), "Larkspur Pantry", "run-42")
+        path = os.path.join(folder, "larkspur-pantry-run-42.json")
+        text = open(path).read()
+        saved = json.loads(text)
+        self.assertEqual(saved["tools"], listed)
+        self.assertEqual((saved["count"], saved["run_id"]), (1, "run-42"))
+        self.assertNotIn("factory-token-value", text)
+
     def test_an_unreadable_tools_list_leaves_discovery_to_go_on(self):
         def lister(url, token):
             raise OSError("down")
