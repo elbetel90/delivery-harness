@@ -1,4 +1,5 @@
 import json
+import shutil
 import os
 import sqlite3
 import subprocess
@@ -256,8 +257,16 @@ class ExaminerTest(unittest.TestCase):
             connection.close()
 
 
+def _contract_passes(_repo, _environ):
+    return True, [], ["contract:stub"]
+
+
 class ReleaseGateTest(unittest.TestCase):
+    """The held-back checks, for a client the store covers; the contract gate stands in."""
+
     def _gate(self, connection, product, holdout, command, **extra):
+        connection.execute("UPDATE orders SET client_name = 'Example' WHERE order_id = 'order-1'")
+        Path(str(holdout), "covers.json").write_text(json.dumps({"clients": ["Example"]}))
         return run_gate(
             connection,
             "order-1",
@@ -265,6 +274,7 @@ class ReleaseGateTest(unittest.TestCase):
             command,
             "1",
             _environ(holdout, **extra),
+            contract=_contract_passes,
         )
 
     def test_failing_holdout_fails_the_order_and_does_not_deploy(self):
@@ -542,6 +552,69 @@ class ObservableSuiteTest(unittest.TestCase):
             self.assertEqual(ran, str(holdout))
             self.assertNotEqual(ran, str(product))
             self.assertNotIn(oracle, _tree_text(product))
+
+class ContractGateTest(unittest.TestCase):
+    """Every build passes the contract gate; held-back checks run only for a covered client."""
+
+    def _setup(self, tmp, covers):
+        root = Path(tmp)
+        product, holdout = root / "product", root / "holdout"
+        product.mkdir()
+        holdout.mkdir()
+        (holdout / "fixture.txt").write_text(FIXTURE + "\n")
+        if covers is not None:
+            (holdout / "covers.json").write_text(json.dumps({"clients": covers}))
+        connection = _db()
+        _release(connection)
+        connection.execute("UPDATE orders SET client_name = 'New Client' WHERE order_id = 'order-1'")
+        return connection, product, holdout
+
+    def test_a_client_the_store_does_not_cover_is_judged_by_the_contract_alone(self):
+        for covers in (None, ["Someone Else"]):
+            with tempfile.TemporaryDirectory() as tmp:
+                connection, product, holdout = self._setup(tmp, covers)
+                # The held-back command would fail; it must not run at all.
+                result = run_gate(connection, "order-1", product, ["/bin/sh", "-c", "exit 1"], "1",
+                                  _environ(holdout, CHECKS_APPROVED="1"), contract=_contract_passes)
+                self.assertTrue(result["enqueued"], covers)
+                connection.close()
+
+    def test_a_covered_client_also_runs_the_held_back_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            connection, product, holdout = self._setup(tmp, ["new client"])
+            result = run_gate(connection, "order-1", product, ["/bin/sh", "-c", "exit 1"], "1",
+                              _environ(holdout, CHECKS_APPROVED="1"), contract=_contract_passes)
+            self.assertEqual(result["state"], "failed")
+            connection.close()
+
+    def test_a_contract_failure_fails_the_build_before_anything_else(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            connection, product, holdout = self._setup(tmp, None)
+            result = run_gate(connection, "order-1", product, ["/bin/sh", "-c", "exit 0"], "1",
+                              _environ(holdout, CHECKS_APPROVED="1"),
+                              contract=lambda _r, _e: (False, ["contract:test_process.test_x"], []))
+            self.assertEqual(result["state"], "failed")
+            verdict = json.loads((product / "verdict.json").read_text())
+            self.assertEqual(verdict["failing_ids"], ["contract:test_process.test_x"])
+            connection.close()
+
+    def test_the_real_contract_gate_passes_a_good_app_and_fails_an_empty_one(self):
+        from harness.gate.contract import contract_checks
+
+        repo = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "app"
+            app.mkdir()
+            shutil.copytree(str(repo / "counter"), str(app / "counter"),
+                            ignore=shutil.ignore_patterns("__pycache__", "tests"))
+            shutil.copytree(str(repo / "returns"), str(app / "returns"),
+                            ignore=shutil.ignore_patterns("__pycache__", "tests"))
+            passed, failing, ids = contract_checks(app)
+            self.assertTrue(passed, failing)
+            self.assertTrue(any("test_contract." in item for item in ids))
+            empty = Path(tmp) / "empty"
+            empty.mkdir()
+            self.assertFalse(contract_checks(empty)[0])
 
 
 if __name__ == "__main__":
