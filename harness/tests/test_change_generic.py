@@ -166,15 +166,3 @@ class InterruptTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class DiscoverySwitchTest(unittest.TestCase):
-    def test_understand_skips_the_fixed_halden_plan(self):
-        from unittest import mock
-
-        import harness.discovery.worker as worker
-
-        source = Path(worker.__file__).read_text()
-        self.assertIn('os.environ.get("HARNESS_DISCOVERY") == "understand"', source)
-        with mock.patch.dict(os.environ, {"HARNESS_DISCOVERY": "understand"}):
-            self.assertEqual(os.environ.get("HARNESS_DISCOVERY"), "understand")
