@@ -34,7 +34,7 @@ ROLE_GROUPS = (
             "software", "devops", "integration", "cto")),
     ("security", ("security", "privacy", "infosec", "fraud", "trust and safety", "data protection")),
     ("legal", ("legal", "counsel", "lawyer", "attorney", "complian", "risk", "regulat", "audit")),
-    ("finance", ("financ", "accountant", "accounting", "billing", "payment", "treasur", "controller",
+    ("finance", ("financ", "accountant", "accounting", "accounts", "billing", "payment", "treasur", "controller",
                  "cfo", "revenue", "payroll")),
     ("logistics", ("logistic", "warehouse", "shipping", "fulfil", "supply", "inventory", "delivery",
                    "fleet", "dispatch", "procurement", "purchasing")),

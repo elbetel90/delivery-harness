@@ -39,5 +39,15 @@ class ContractTest(unittest.TestCase):
         self.assertIn("scheduled_work", [topic for topic, _groups, _question in CORE])
 
 
+
+class RoleRoutingTest(unittest.TestCase):
+    def test_common_role_titles_reach_a_question_group(self):
+        from harness.discovery.understanding import role_group
+
+        for role, group in (("accounts", "finance"), ("Accounts", "finance"), ("account manager", "sales"),
+                            ("customer care lead", "support"), ("kitchen operations", "ops")):
+            self.assertEqual(role_group({"role": role, "display_name": "x"}), group, role)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -31,7 +31,9 @@ The kinds:
 Any kind not listed above is rejected.
 
 The deadline is 60 seconds by default (a scenario may allow more). An answer must come
-before it: retry an outage only for part of it, then defer or hand to a person.
+before it: retry an outage for part of it; if the outage outlasts that, answer `deferred` and
+keep retrying in the background (same idempotency keys) until the work is done. Deferred
+work must still finish: nothing else will deliver that ticket again.
 
 ## The world's tools
 

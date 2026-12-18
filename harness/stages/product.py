@@ -39,6 +39,8 @@ TASKS = {
     "implement": (
         "Read mold.json, layout.txt, and the test modules already in this directory. "
         "Implement the Python packages named counter and returns that those tests import. "
+        "CONTRACT.md is the Factory contract every client shares: handle every delivery kind "
+        "it lists, exactly as it says (counter/tests/test_contract.py checks them). "
         "This code issues customer refunds, store credit, and other payments, so every money "
         "decision must follow the client's rules exactly. "
         "mold.json services lists the world's operations with their exact argument names: call "
@@ -105,7 +107,12 @@ GENERIC_IMPLEMENT_TASK = (
     "rule that required an approval or a handoff) and states each amount in dollars: what goes "
     "back, and what was kept or charged and why. "
     "service_unavailable may last a while: retry with growing waits for up to half the "
-    "delivery deadline (CONTRACT.md) before deferring or handing the ticket to a person. "
+    "delivery deadline (CONTRACT.md); if it lasts longer, answer deferred and finish the same "
+    "work in the background, retrying until the world answers. "
+    "Move money only the way a rule says: when a rule says an amount is taken from money "
+    "already held (a deposit, a credit, a balance), keep it back by paying out less; never "
+    "charge the customer for it, unless a rule explicitly says to charge. Use a tool that "
+    "takes money from a customer only where a rule names that charge. "
     "The answers in mold.json are what the client's people said; where one disagrees with "
     "a decision marked is_default, follow the answer. "
     "Do not change files under a tests directory. "
@@ -567,9 +574,8 @@ def _note(dest, stage, run_id):
 def _place_specs(profile, dest):
     """Copy the example tests (and the shared contract, when there is one) into the checkout."""
     root = Path(profile["specs"])
-    contract = root / "CONTRACT.md"
-    if contract.is_file():
-        shutil.copyfile(str(contract), str(dest / "CONTRACT.md"))
+    # The Factory contract is the same for every client, so every build gets it.
+    shutil.copyfile(str(GENERIC_SPECS / "CONTRACT.md"), str(dest / "CONTRACT.md"))
     for name in profile["packages"]:
         source = root / name / "tests"
         if not source.is_dir():
@@ -587,6 +593,10 @@ def _place_specs(profile, dest):
             str(target),
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".env"),
         )
+    if profile["name"] != "generic":
+        # The contract's black-box test, for a layout whose own tests predate the contract.
+        shutil.copyfile(str(GENERIC_SPECS / "counter" / "tests" / "test_process.py"),
+                        str(dest / "counter" / "tests" / "test_contract.py"))
 
 
 def _write_layout(dest, profile):
