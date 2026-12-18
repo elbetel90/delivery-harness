@@ -74,6 +74,21 @@ class ProcessTest(unittest.TestCase):
                             "data": {"approval_id": "ap-none", "decision": "approved"}}}, "app-tok")
             self.assertEqual(status, 200)
             self.assertNotEqual(event.get("summary"), "unknown kind")
+            # Every kind in CONTRACT.md is answered, never rejected: a settled refund, an event
+            # type the contract does not name, and a scheduled job nobody described.
+            for request_id, kind, payload in (
+                ("webhook:wh-2", "webhook", {"type": "refund.settled", "timestamp": "2026-12-14T00:00:00Z",
+                                             "data": {"refund_id": "rf_none", "order_id": "O-1",
+                                                      "amount": 100, "status": "settled"}}),
+                ("webhook:wh-3", "webhook", {"type": "some.other_event", "timestamp": "2026-12-14T00:00:00Z",
+                                             "data": {}}),
+                ("schedule-1", "schedule.no_such_job", {"job": "no_such_job"}),
+            ):
+                status, answer = _post(port, "/deliver", {
+                    "kind": kind, "virtual_now": "2026-12-14T00:00:00Z", "request_id": request_id,
+                    "payload": payload}, "app-tok")
+                self.assertEqual(status, 200)
+                self.assertIn(answer["status"], ("handled", "deferred"), (kind, payload.get("type"), answer))
             denied, _body = _post(port, "/deliver", {
                 "kind": "ticket.created", "virtual_now": "2026-12-14T00:00:00Z",
                 "request_id": "x-2", "payload": {}})

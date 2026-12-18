@@ -89,30 +89,23 @@ GENERIC_IMPLEMENT_TASK = (
     "what this client's people said (is_default false) and the open points (is_default true, "
     "with the safe course to take); rules.discovery.gaps lists what nobody has said: never "
     "guess those, take the safe course. "
-    "Deliveries: POST /deliver with {kind, request_id, virtual_now, payload}. kind "
-    "\"ticket.created\" carries the ticket id (and sometimes other ids) in payload. kind "
-    "\"webhook\" carries a world event as payload {type, timestamp, data}; type "
-    "\"approval.decided\" is a person's approval decision: data holds the approval id (as "
-    "approval_id, id, or under approval) and the decision (in decision, status or approved), "
-    "and may arrive twice. Write tools were never sampled, so the result of an approval request "
+    "CONTRACT.md is the Factory contract every client shares: every delivery kind with its "
+    "payload (tickets, scheduled jobs, world events as webhooks), the world's three-layer "
+    "results and its service conventions. Handle every kind it lists, exactly as it says. "
+    "Write tools were never sampled, so the result of an approval request "
     "may name its id under any key (ref, id, approval_id), at any depth (for example "
     "{\"request\": {\"ref\": ...}}): search the whole result and keep every id-like value; "
     "put the ticket id in the approval summary, and match a decision by any kept id, else by "
     "the ticket id in its subject or summary. A field value that spells a term the rules use "
     "(a damage value \"minor\" where a rule speaks of minor damage) means that term. "
-    "Any other kind is rejected. A ticket may be delivered again with a "
+    "A ticket may be delivered again with a "
     "new request_id: decide once per ticket, build idempotency keys from the ticket and the "
     "action (never the amount), and once money has moved for a ticket never move more for it. "
     "Every reply names each rule the decision applied (the rule that set the amount and any "
     "rule that required an approval or a handoff) and states each amount in dollars: what goes "
     "back, and what was kept or charged and why. "
-    "service_unavailable may last a while: retry with growing waits for up to 60 seconds of "
-    "the delivery's 120-second deadline before giving up. "
-    "Every result the world returns has three layers: {\"ok\": true, \"error\": null, "
-    "\"grade\": null, \"data\": {\"status\": \"ok\", \"replayed\": false, \"tool\": <name>, "
-    "\"response\": <result>}}. Read the result from data.response, on every call. A failure "
-    "still says ok true: data.status \"error\" with response {\"error\": <code>} means the call "
-    "did nothing; service_unavailable is an outage: retry it with the same idempotency key. "
+    "service_unavailable may last a while: retry with growing waits for up to half the "
+    "delivery deadline (CONTRACT.md) before deferring or handing the ticket to a person. "
     "The answers in mold.json are what the client's people said; where one disagrees with "
     "a decision marked is_default, follow the answer. "
     "Do not change files under a tests directory. "
@@ -572,8 +565,11 @@ def _note(dest, stage, run_id):
 
 
 def _place_specs(profile, dest):
-    """Copy the example tests into the checkout. Implementation modules stay out."""
+    """Copy the example tests (and the shared contract, when there is one) into the checkout."""
     root = Path(profile["specs"])
+    contract = root / "CONTRACT.md"
+    if contract.is_file():
+        shutil.copyfile(str(contract), str(dest / "CONTRACT.md"))
     for name in profile["packages"]:
         source = root / name / "tests"
         if not source.is_dir():
