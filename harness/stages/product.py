@@ -130,6 +130,16 @@ CHANGE_TASK = (
     "Do not change files under a tests directory. "
     "Stay inside this directory."
 )
+HALDEN_CHANGE_TASK = (
+    "The app in this directory is live. The client sent a change order: mold.json rules.change "
+    "has its words and the decisions list states the new rules. The new version runs with "
+    "POLICY_VERSION set to rules.policy_version, and the returns package already chooses its "
+    "rules by policy version (returns/versions.py). Check that, under that version, the app "
+    "follows every point of the change, and fix only what does not, with the smallest edit. "
+    "Keep everything else as it is, and keep the tests passing: run them before you finish. "
+    "Do not change files under a tests directory. "
+    "Stay inside this directory."
+)
 CHANGE_STAGES = ("implement",)
 VERDICT_TASK = (
     " verdict.json lists held-out checks the last release failed; each id names the rule "
@@ -177,8 +187,8 @@ def build_profile(checkout, app_root=None):
 
 
 def stages_for(checkout, app_root=None):
-    """A new client's change order runs one focused stage; every other build runs all four."""
-    if build_profile(checkout, app_root)["name"] == "generic" and is_change(checkout):
+    """A change order runs one focused stage; a first build runs all four."""
+    if is_change(checkout):
         return CHANGE_STAGES
     return None
 
@@ -422,6 +432,8 @@ def _stage(connection, dest, context, source, timeout, checker, app_root, plugin
     task = TASKS.get(stage, "Read mold.json. Stay inside this directory.")
     if stage == "implement" and profile["name"] == "generic":
         task = CHANGE_TASK if is_change(dest) else GENERIC_IMPLEMENT_TASK
+    elif stage == "implement" and is_change(dest):
+        task = HALDEN_CHANGE_TASK
     if stage == "implement" and _failed_verdict(dest):
         task = task + VERDICT_TASK
     specs = stage == "implement" and checker is examples_pass

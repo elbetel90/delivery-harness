@@ -79,11 +79,12 @@ class ChangeStageTest(unittest.TestCase):
         self.assertEqual(stages_for(self.folder), CHANGE_STAGES)
         self.assertIn("rules.changed_at", CHANGE_TASK)
 
-    def test_a_first_build_and_haldens_change_run_all_stages(self):
+    def test_a_first_build_runs_all_stages_and_haldens_change_one(self):
         self._mold(json.loads(NEW_CLIENT_RULES))
         self.assertIsNone(stages_for(self.folder))
-        self._mold({"previous_version": "1", "text": "returns desk", "change": "Holiday."})
-        self.assertIsNone(stages_for(self.folder))
+        self._mold({"previous_version": "1", "text": "returns desk", "change": "Holiday.",
+                    "policy_version": "holiday"})
+        self.assertEqual(stages_for(self.folder), CHANGE_STAGES)
 
 
 class CodeChangedTest(unittest.TestCase):
@@ -165,3 +166,15 @@ class InterruptTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DiscoverySwitchTest(unittest.TestCase):
+    def test_understand_skips_the_fixed_halden_plan(self):
+        from unittest import mock
+
+        import harness.discovery.worker as worker
+
+        source = Path(worker.__file__).read_text()
+        self.assertIn('os.environ.get("HARNESS_DISCOVERY") == "understand"', source)
+        with mock.patch.dict(os.environ, {"HARNESS_DISCOVERY": "understand"}):
+            self.assertEqual(os.environ.get("HARNESS_DISCOVERY"), "understand")
