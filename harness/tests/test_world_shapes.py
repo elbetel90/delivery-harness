@@ -46,5 +46,48 @@ class AnswerTest(unittest.TestCase):
         self.assertIn("days", _answer({"turn": {"days": 30}}))
 
 
+
+class ReleaseRetryTest(unittest.TestCase):
+    def _client(self, failures):
+        calls = []
+
+        class Client:
+            def call(self, tool, payload, token):
+                calls.append(tool)
+                if failures:
+                    raise failures.pop(0)
+                return {"ok": True}
+
+        return Client(), calls
+
+    def test_a_lost_release_call_is_sent_again(self):
+        import socket
+
+        from harness.world.mcp import WorldToolError
+        from harness.world.release import _send
+
+        client, calls = self._client([socket.timeout("The read operation timed out"),
+                                      WorldToolError("unreachable"), WorldToolError("http_503", 503)])
+        waited = []
+        self.assertEqual(_send(client, "mark_build_complete", {}, sleep=waited.append), {"ok": True})
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(waited, [5, 10, 20])
+
+    def test_a_refusal_is_not_retried_and_retries_end(self):
+        import socket
+
+        from harness.world.mcp import WorldToolError
+        from harness.world.release import _send
+
+        client, calls = self._client([WorldToolError("http_400", 400)])
+        with self.assertRaises(WorldToolError):
+            _send(client, "report_change_live", {}, sleep=lambda _s: None)
+        self.assertEqual(len(calls), 1)
+        client, calls = self._client([socket.timeout()] * 10)
+        with self.assertRaises(OSError):
+            _send(client, "report_change_live", {}, waits=(1, 1), sleep=lambda _s: None)
+        self.assertEqual(len(calls), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
