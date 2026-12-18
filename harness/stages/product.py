@@ -94,7 +94,13 @@ GENERIC_IMPLEMENT_TASK = (
     "\"webhook\" carries a world event as payload {type, timestamp, data}; type "
     "\"approval.decided\" is a person's approval decision: data holds the approval id (as "
     "approval_id, id, or under approval) and the decision (in decision, status or approved), "
-    "and may arrive twice. Any other kind is rejected. A ticket may be delivered again with a "
+    "and may arrive twice. Write tools were never sampled, so the result of an approval request "
+    "may name its id under any key (ref, id, approval_id), at any depth (for example "
+    "{\"request\": {\"ref\": ...}}): search the whole result and keep every id-like value; "
+    "put the ticket id in the approval summary, and match a decision by any kept id, else by "
+    "the ticket id in its subject or summary. A field value that spells a term the rules use "
+    "(a damage value \"minor\" where a rule speaks of minor damage) means that term. "
+    "Any other kind is rejected. A ticket may be delivered again with a "
     "new request_id: decide once per ticket, build idempotency keys from the ticket and the "
     "action (never the amount), and once money has moved for a ticket never move more for it. "
     "Every reply names each rule the decision applied (the rule that set the amount and any "
@@ -112,6 +118,19 @@ GENERIC_IMPLEMENT_TASK = (
     "Do not change files under a tests directory. "
     "Stay inside this directory."
 )
+CHANGE_TASK = (
+    "The app in this directory is live. The client sent a change order: mold.json rules.change "
+    "has its words, rules.changed_at the virtual time it arrived, and the decision marked "
+    "\"Change order\" overrides any earlier decision it contradicts. Make the smallest edit to "
+    "the rules package that makes the app follow it: when only values change (amounts, days, "
+    "percents, limits), edit only the values in rules/policy.py. Tickets opened at or after "
+    "rules.changed_at follow the change; tickets opened before it, and their later approvals, "
+    "keep the earlier values. Keep everything else as it is, and keep the tests passing: run "
+    "them before you finish. "
+    "Do not change files under a tests directory. "
+    "Stay inside this directory."
+)
+CHANGE_STAGES = ("implement",)
 VERDICT_TASK = (
     " verdict.json lists held-out checks the last release failed; each id names the rule "
     "it tests. Re-read those rules in mold.json and fix that behaviour."
@@ -137,6 +156,9 @@ GENERIC_LAYOUT = (
     "(/health and /deliver), pipeline (one delivery end to end), __main__ (python -m counter)\n"
     "rules: this client's business rules from mold.json, one module per concern; "
     "name the modules after the client's own words\n"
+    "rules/policy.py: every value from the client's rules (amounts, fees, days, percents, "
+    "limits, channel names) as named constants in this one module, each with the rule it comes "
+    "from, so a later change order edits only this file when only values change\n"
 )
 
 
@@ -152,6 +174,40 @@ def build_profile(checkout, app_root=None):
                 "layout": GENERIC_LAYOUT}
     return {"name": "halden", "packages": PACKAGES,
             "specs": Path(app_root) if app_root is not None else REPO, "layout": LAYOUT}
+
+
+def stages_for(checkout, app_root=None):
+    """A new client's change order runs one focused stage; every other build runs all four."""
+    if build_profile(checkout, app_root)["name"] == "generic" and is_change(checkout):
+        return CHANGE_STAGES
+    return None
+
+
+def code_changed(checkout, packages):
+    """True when an app package differs from the last commit, tests aside."""
+    completed = subprocess.run(
+        ["git", "-C", str(checkout), "status", "--porcelain", "--untracked-files=all", "--"]
+        + list(packages),
+        capture_output=True, text=True, check=False,
+    )
+    for line in completed.stdout.splitlines():
+        path = line[3:].strip()
+        parts = path.split("/")
+        if "tests" in parts or "__pycache__" in parts:
+            continue
+        if path.endswith(".py"):
+            return True
+    return False
+
+
+def is_change(checkout):
+    """True when the checkout's mold is a change order's: it names the change."""
+    try:
+        mold = json.loads((Path(checkout) / "mold.json").read_text())
+    except (OSError, ValueError):
+        return False
+    rules = mold.get("rules") if isinstance(mold, dict) else None
+    return isinstance(rules, dict) and isinstance(rules.get("change"), str) and bool(rules["change"].strip())
 
 
 def _understood(path):
@@ -220,6 +276,7 @@ def build_product(
     _identity(dest, host)
     _write_mold(connection, order, dest)
     state = {"fallback": False, "commit": None}
+    stages = stages_for(dest, packages)
 
     def adapter(context):
         return _stage(
@@ -234,7 +291,7 @@ def build_product(
             state,
         )
 
-    result = run_build(connection, order_id, adapter, issue_host=host)
+    result = run_build(connection, order_id, adapter, stages=stages, issue_host=host)
     result["checkout"] = str(dest)
     result["fallback"] = state["fallback"]
     result["commit"] = state["commit"]
@@ -364,7 +421,7 @@ def _stage(connection, dest, context, source, timeout, checker, app_root, plugin
     profile = build_profile(dest, app_root)
     task = TASKS.get(stage, "Read mold.json. Stay inside this directory.")
     if stage == "implement" and profile["name"] == "generic":
-        task = GENERIC_IMPLEMENT_TASK
+        task = CHANGE_TASK if is_change(dest) else GENERIC_IMPLEMENT_TASK
     if stage == "implement" and _failed_verdict(dest):
         task = task + VERDICT_TASK
     specs = stage == "implement" and checker is examples_pass
@@ -395,6 +452,10 @@ def _stage(connection, dest, context, source, timeout, checker, app_root, plugin
             % (stage, child.get("harness"), child.get("model"), child.get("outcome")),
             flush=True,
         )
+        if str(child.get("outcome")) != "0":
+            # Why the child failed; the adapter has already removed the gateway key.
+            print("stage %s child error: %s" % (stage, " ".join(str(child.get("error") or "").split())[-400:]),
+                  flush=True)
         if child["decision"] is not None:
             record_evidence(
                 connection,
@@ -406,7 +467,9 @@ def _stage(connection, dest, context, source, timeout, checker, app_root, plugin
         if specs:
             _place_specs(profile, dest)
             ok, report = example_report(dest)
-            if str(child.get("outcome")) == "0" and ok:
+            if ok and (str(child.get("outcome")) == "0" or code_changed(dest, profile["packages"])):
+                if str(child.get("outcome")) != "0":
+                    print("stage implement accepted: the code changed and every test passes", flush=True)
                 passed = True
                 break
             _write_check(dest, report)

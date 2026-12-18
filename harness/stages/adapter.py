@@ -177,6 +177,29 @@ def _checkout(checkout, harness_root):
     return path
 
 
+_ACTIVE = set()
+
+
+def stop_children():
+    """Stop every stage child still running, with everything it started. For worker shutdown."""
+    import os
+    import signal
+
+    for child in list(_ACTIVE):
+        # Signals and waits only: the stage's own thread may still be reading the pipes.
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(child.pid, sig)
+            except (ProcessLookupError, PermissionError):
+                break
+            try:
+                child.wait(timeout=5)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        _ACTIVE.discard(child)
+
+
 def _run(command, checkout, env, timeout):
     import time
 
@@ -194,11 +217,18 @@ def _run(command, checkout, env, timeout):
         universal_newlines=True,
         start_new_session=True,
     )
+    _ACTIVE.add(child)
     try:
         stdout, stderr = child.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         _stop_group(child)
         raise StageTimeout("stage child timed out")
+    except BaseException:
+        # Interrupted (the worker is stopping): the child and all it started go too.
+        _stop_group(child)
+        raise
+    finally:
+        _ACTIVE.discard(child)
     completed = subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
     tokens, cost = _usage(completed.stdout)
     elapsed = int((time.time() - started) * 1000)

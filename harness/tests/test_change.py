@@ -6,6 +6,8 @@ import shutil
 import sys
 import tempfile
 import unittest
+
+from harness.runtime.hold import HELD_SUMMARY
 from decimal import Decimal
 
 from harness.change.deploy import finish_change
@@ -103,7 +105,13 @@ class ChangeDeployTest(unittest.TestCase):
         self.assertEqual(status["state"], "queued")
         self.assertNotIn("release", status)
         self.assertEqual(live_version("product-1", connection), "blue")
-        body = self.proxy.deliver(self._delivery("req-live"), connection)
+        # A ticket opened after the change order waits for the new version.
+        held = self.proxy.deliver(self._delivery("req-new-ticket"), connection)
+        self.assertEqual(held["status"], "deferred")
+        self.assertEqual(held["summary"], HELD_SUMMARY)
+        # Everything else (here a world event) is still served by blue meanwhile.
+        event = dict(self._delivery("req-live"), kind="webhook")
+        body = self.proxy.deliver(event, connection)
         self.assertEqual(body["status"], "handled")
         self.assertEqual(body["served_by_version"], "blue")
         jobs = connection.execute("SELECT job_type FROM jobs").fetchall()

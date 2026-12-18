@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 from harness.change.deploy import finish_change
+from harness.runtime.hold import release_held
 from harness.change.holiday import encode_holiday, policy_version
 from harness.discovery.change import write_change_mold
 from harness.discovery.worker import run_discover
@@ -31,7 +32,7 @@ from harness.releases import add_release
 from harness.runtime.deploy import finish_deploy
 from harness.runtime.proxy import ReleaseProxy
 from harness.runtime.supervisor import Supervisor
-from harness.stages.product import PACKAGES, build_product
+from harness.stages.product import PACKAGES, build_product, discovery_record
 from harness.stages.repos import select_host
 from harness.world.client import WorldClient
 from harness.world.mcp import SessionPool
@@ -73,7 +74,22 @@ class Jobs(object):
             _fail(connection, job["order_id"], job["job_type"], exc)
             return {"state": "failed", "error": type(exc).__name__}
         finally:
-            connection.close()
+            try:
+                self._release_if_settled(connection, job["order_id"])
+            finally:
+                connection.close()
+
+    def _release_if_settled(self, connection, order_id):
+        """Once a change order is live or failed, held tickets go to the live version."""
+        row = connection.execute(
+            "SELECT kind, state, product_id FROM orders WHERE order_id = ?", (order_id,)
+        ).fetchone()
+        if row is None or row["kind"] != "change" or row["state"] not in ("live", "failed"):
+            return
+        try:
+            release_held(connection, self.proxy, row["product_id"])
+        except Exception as exc:
+            emit("warning", event="held_release_failed", order_id=order_id, error=type(exc).__name__)
 
     def discover(self, connection, order_id):
         run = _run_for(connection, order_id)
@@ -137,7 +153,24 @@ class Jobs(object):
             raise ValueError("change order has no mold to change")
         new_version = str(int(previous) + 1)
         text = order["request_text"] or ""
-        if any(word in text.lower() for word in _HOLIDAY_WORDS):
+        rules = connection.execute(
+            "SELECT rules FROM mold_versions WHERE product_id = ? AND version = ?",
+            (order["product_id"], previous),
+        ).fetchone()
+        new_client = rules is not None and discovery_record(rules["rules"]) is not None
+        if new_client:
+            # Another client's word "holiday" is not Halden's holiday policy.
+            write_change_mold(
+                connection, order["product_id"], previous, new_version, text,
+                extra_decisions=[{
+                    "question_id": "C" + new_version,
+                    "statement": "Change order: " + text,
+                    "reason": "the client's change order; it overrides any earlier decision it contradicts",
+                    "is_default": False,
+                }],
+                changed_at=_order_time(connection, order_id) or _virtual_now(connection, order["run_id"]),
+            )
+        elif any(word in text.lower() for word in _HOLIDAY_WORDS):
             encode_holiday(connection, order["product_id"], previous, new_version, text)
         else:
             write_change_mold(connection, order["product_id"], previous, new_version, text)
@@ -345,6 +378,16 @@ def _order(connection, order_id):
     if row is None:
         raise ValueError("order not found")
     return row
+
+
+def _order_time(connection, order_id):
+    row = connection.execute("SELECT virtual_now FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+    return row["virtual_now"] if row is not None else None
+
+
+def _virtual_now(connection, run_id):
+    row = connection.execute("SELECT virtual_now FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+    return row["virtual_now"] if row is not None else None
 
 
 def _run_for(connection, order_id):

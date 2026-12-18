@@ -20,6 +20,7 @@ from harness.front_door.deliver import (
 )
 from harness.log import emit
 from harness.runtime.health import _post
+from harness.runtime.hold import HELD_SUMMARY, change_in_progress, held_body
 
 LIMIT = 8
 _NO_LIVE = "no live version"
@@ -32,19 +33,22 @@ class ReleaseProxy:
         self._lock = threading.Lock()
         self._waiters = {}
 
-    def deliver(self, arguments, connection):
-        """Reserve, call the pinned port once, and store that result."""
+    def deliver(self, arguments, connection, hold=True):
+        """Reserve, call the pinned port once, and store that result.
+
+        hold=False is for the harness's own smoke delivery, which must reach the app.
+        """
         _validate(arguments)
         started = time.time()
         connection.execute("PRAGMA busy_timeout = 5000")
-        role, version, stored = _reserve(connection, arguments)
+        role, version, stored = _reserve(connection, arguments, hold)
         if role == "missing":
             return {
                 "request_id": arguments["request_id"],
                 "status": "rejected",
                 "summary": _NO_LIVE,
             }
-        if role == "done":
+        if role in ("done", "held"):
             return stored
         if role == "wait":
             return self._wait(connection, arguments, started)
@@ -209,7 +213,7 @@ def in_flight_count(connection, product_id, version):
     return row["n"]
 
 
-def _reserve(connection, arguments):
+def _reserve(connection, arguments, hold=True):
     product_id = arguments["product_id"]
     request_id = arguments["request_id"]
     connection.isolation_level = None
@@ -241,6 +245,20 @@ def _reserve(connection, arguments):
         if existing is not None:
             connection.execute("ROLLBACK")
             return ("wait", None, None)
+        if hold and arguments["kind"] == "ticket.created" and change_in_progress(connection, product_id):
+            body = held_body(request_id)
+            connection.execute(
+                "INSERT INTO deliveries ("
+                "product_id, request_id, kind, virtual_now, payload, status, summary, "
+                "first_result, flight"
+                ") VALUES (?, ?, ?, ?, ?, 'deferred', ?, ?, 'held')",
+                (product_id, request_id, arguments["kind"], arguments["virtual_now"],
+                 _payload_text(arguments["payload"]), HELD_SUMMARY,
+                 json.dumps(body, sort_keys=True, separators=(",", ":"))),
+            )
+            connection.execute("COMMIT")
+            emit("info", event="deliver_held", product_id=product_id, request_id=request_id)
+            return ("held", None, body)
         try:
             connection.execute(
                 "INSERT INTO deliveries ("

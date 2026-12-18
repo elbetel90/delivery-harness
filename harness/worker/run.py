@@ -87,6 +87,15 @@ def main(argv):
 
     from harness.worker.jobs import Jobs
 
+    import signal
+
+    from harness.stages.adapter import stop_children
+
+    def _terminate(signum, frame):
+        # SIGTERM ends the worker like Ctrl-C, so the cleanup below runs.
+        raise KeyboardInterrupt()
+
+    signal.signal(signal.SIGTERM, _terminate)
     stop = threading.Event()
     jobs = Jobs(database)
     emit("info", event="worker_starting", worker_id=worker_id, poll_seconds=0.5)
@@ -95,6 +104,7 @@ def main(argv):
     except KeyboardInterrupt:
         pass
     finally:
+        stop_children()
         jobs.supervisor.shutdown()
     return 0
 

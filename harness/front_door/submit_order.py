@@ -119,8 +119,8 @@ def _accept(connection, arguments):
         connection.execute(
             "INSERT INTO orders ("
             "order_id, run_id, kind, product_id, client_name, request_text, state, accepted_at, "
-            "world_order_id"
-            ") VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?)",
+            "world_order_id, virtual_now"
+            ") VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)",
             (
                 key,
                 arguments["run_id"],
@@ -130,6 +130,7 @@ def _accept(connection, arguments):
                 arguments["request_text"],
                 _now(),
                 order_id,
+                arguments["virtual_now"],
             ),
         )
         enqueue(connection, key, job_type, commit=False)
