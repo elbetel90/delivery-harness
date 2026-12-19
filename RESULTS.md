@@ -63,6 +63,19 @@ Cost per delivery: the app makes no model calls, so a delivery costs no model mo
 cost of a run divided by its recorded deliveries is, for attempt 2, 0.001561 / 313 =
 0.0000050 USD per delivery, and for attempt 3, 0.004989 / 325 = 0.0000154 USD per delivery.
 
+Cost of each change order (ledger rows after the order's live build; times are stage time):
+
+| Run | Change order | Stages | Cost (USD) | Stage time | Result |
+|---|---|---|---|---|---|
+| `01a28034` Halden | halden-change-1 | analyse, plan (tier_3), implement (tier_1), evaluate (unrecorded) | 0.001915 | 572 s | failed, no release |
+| `01a288fe` contract check | check-change-1 | implement (tier_3) | 0.000709 | 102 s | 1.1.0 passed the gate |
+| `01a28e11` Larkspur 1 | larkspur-change-1 | implement (tier_3) | 0.000739 | 156 s | 1.1.0 passed, live |
+| `01a28ed3` Larkspur 2 | larkspur-change-1 | implement (tier_3) | 0.000624 | 187 s | 1.1.0 passed, live |
+| `01a29044` Larkspur 3 | larkspur-change-1 | implement (tier_3) | 0.000924 | 141 s | 1.1.0 passed, live |
+
+In these runs, every change order for a client other than Halden was one implement stage on the
+existing code; Halden's change order ran every stage again and failed.
+
 ## One routing choice and what it gained
 
 The Week 1 policy starts each stage on tier_3, the cheapest tier, and uses tier_1 only when the
