@@ -1,6 +1,7 @@
 # The Factory contract every client shares
 
-Source: Sim Hours, "Factory contract v1 & schema guide" (practice/help/factory-contract).
+Source: Sim Hours, "Factory contract v1 & schema guide" (practice/help/factory-contract),
+and its relay loop ("Deadlines run from sent_wall_ms").
 Everything here holds for every client. Nothing here is one client's business: that
 comes from mold.json (the client's people, its brief, its tools/list and real samples).
 
@@ -34,6 +35,25 @@ The deadline is 60 seconds by default (a scenario may allow more). An answer mus
 before it: retry an outage for part of it; if the outage outlasts that, answer `deferred` and
 keep retrying in the background (same idempotency keys) until the work is done. Deferred
 work must still finish: nothing else will deliver that ticket again.
+
+Deliveries arrive at the same time, many in a busy hour, and each deadline runs from when
+Sim Hours sent it, so time spent waiting behind another delivery counts. Serve every
+delivery on its own thread (for example `ThreadingHTTPServer`): never one at a time, and
+never hold one lock for all deliveries across a world call. Two deliveries of the same
+ticket can arrive together: hold a lock per ticket (or per event) so it is still decided
+once. Run each delivery's work against a budget of about half the deadline: if it is not
+done by then (many world calls, an outage), answer `deferred` and let the same work finish
+in the background. A scheduled job works the same way.
+
+## The app's own files
+
+- Keep every file the app writes (its database, its records) in the folder named by
+  `APP_STATE_DIR`; the harness sets it and keeps it between restarts. Without it, use a new
+  temporary folder. Never write into the app's own code folder: a database left there is
+  shipped with the next release and replays old answers.
+- Log every world call to stderr, one line each: the tool, its arguments, `data.status` and
+  the first 500 characters of the response. Never log a token. The harness keeps stderr in
+  `APP_STATE_DIR`, so a live problem can be read afterwards.
 
 ## The world's tools
 

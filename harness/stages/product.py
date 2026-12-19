@@ -91,9 +91,18 @@ GENERIC_IMPLEMENT_TASK = (
     "what this client's people said (is_default false) and the open points (is_default true, "
     "with the safe course to take); rules.discovery.gaps lists what nobody has said: never "
     "guess those, take the safe course. "
+    "Before taking a safe course because a value is missing (an amount, a price, an id such "
+    "as a subscription id), look for it while the ticket is handled: read the records the "
+    "ticket points to with the read tools in mold.json services (the order, the customer's "
+    "orders, a subscription, payments, policy pages) and use the value when a record states "
+    "it. An id the customer writes may be used to look a record up, and only when that record "
+    "belongs to the ticket's customer. An amount always comes from a record, never from the "
+    "customer's text. Hand off only when no record gives the value. "
     "CONTRACT.md is the Factory contract every client shares: every delivery kind with its "
     "payload (tickets, scheduled jobs, world events as webhooks), the world's three-layer "
-    "results and its service conventions. Handle every kind it lists, exactly as it says. "
+    "results and its service conventions. Handle every kind it lists, exactly as it says, "
+    "and follow its rules on serving deliveries at the same time, the delivery budget, the "
+    "app's own files (APP_STATE_DIR) and logging every world call. "
     "Write tools were never sampled, so the result of an approval request "
     "may name its id under any key (ref, id, approval_id), at any depth (for example "
     "{\"request\": {\"ref\": ...}}): search the whole result and keep every id-like value; "
@@ -104,8 +113,9 @@ GENERIC_IMPLEMENT_TASK = (
     "new request_id: decide once per ticket, build idempotency keys from the ticket and the "
     "action (never the amount), and once money has moved for a ticket never move more for it. "
     "Every reply names each rule the decision applied (the rule that set the amount and any "
-    "rule that required an approval or a handoff) and states each amount in dollars: what goes "
-    "back, and what was kept or charged and why. "
+    "rule that required an approval or a handoff) and states each amount in the client's own "
+    "currency, as its people and records name it: what goes back, and what was kept or "
+    "charged and why. "
     "service_unavailable may last a while: retry with growing waits for up to half the "
     "delivery deadline (CONTRACT.md); if it lasts longer, answer deferred and finish the same "
     "work in the background, retrying until the world answers. "
@@ -737,7 +747,37 @@ def _identity(repo, host=None):
         subprocess.run(["git", "-C", str(repo), "config", key, value], check=True)
 
 
+RUNTIME_STATE = (".sqlite", ".sqlite3", ".db")
+
+
+def is_runtime_state(name):
+    """A database file an app run writes (and its -wal, -shm, -journal companions).
+
+    Tests run in the checkout can leave one there; committed, it ships with the release and
+    the next start replays the tests' answers, so it is never added to a product commit."""
+    base = str(name).lower()
+    for companion in ("-wal", "-shm", "-journal"):
+        if base.endswith(companion):
+            base = base[: -len(companion)]
+    return base.endswith(RUNTIME_STATE)
+
+
 def _add(repo):
+    tracked = subprocess.run(
+        ["git", "-C", str(repo), "ls-files", "-z"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.split("\0")
+    for rel in tracked:
+        # An earlier commit may hold one already: take it out of the index, keep the file.
+        if rel and is_runtime_state(Path(rel).name):
+            subprocess.run(
+                ["git", "-C", str(repo), "rm", "--cached", "--quiet", "--", rel],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
     for path in Path(repo).rglob("*"):
         if not path.is_file():
             continue
@@ -745,6 +785,8 @@ def _add(repo):
         if ".git" in rel.parts or "__pycache__" in rel.parts:
             continue
         if path.name == ".env" or path.suffix in (".pem", ".key", ".pyc"):
+            continue
+        if is_runtime_state(path.name):
             continue
         subprocess.run(
             ["git", "-C", str(repo), "add", "--", str(rel)],

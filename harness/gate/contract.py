@@ -46,8 +46,10 @@ def contract_checks(checkout, environ=None, test=CONTRACT_TEST):
     folder = Path(tempfile.mkdtemp(prefix="contract-gate-"))
     try:
         app = folder / "app"
+        # A database left in the build would replay old answers: the gate starts it fresh.
         shutil.copytree(str(checkout), str(app),
-                        ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"))
+                        ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc", "*.sqlite*", "*.db",
+                                                      "*.db-*", "*.sqlite3*"))
         target = app / "counter" / "tests"
         if target.exists():
             shutil.rmtree(str(target))

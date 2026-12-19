@@ -616,6 +616,30 @@ class ContractGateTest(unittest.TestCase):
             empty.mkdir()
             self.assertFalse(contract_checks(empty)[0])
 
+    def test_the_real_contract_gate_fails_a_one_at_a_time_app_and_ignores_a_left_database(self):
+        from harness.gate.contract import contract_checks
+
+        repo = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "app"
+            app.mkdir()
+            shutil.copytree(str(repo / "counter"), str(app / "counter"),
+                            ignore=shutil.ignore_patterns("__pycache__", "tests"))
+            shutil.copytree(str(repo / "returns"), str(app / "returns"),
+                            ignore=shutil.ignore_patterns("__pycache__", "tests"))
+            # A database a test run left in the build is not copied into the gate's run.
+            (app / ".counter-state.sqlite").write_text("left by a test run")
+            passed, failing, _ids = contract_checks(app)
+            self.assertTrue(passed, failing)
+            server = app / "counter" / "server.py"
+            text = server.read_text()
+            self.assertIn("class Service(ThreadingMixIn, HTTPServer):", text)
+            server.write_text(text.replace("class Service(ThreadingMixIn, HTTPServer):",
+                                           "class Service(HTTPServer):"))
+            passed, failing, _ids = contract_checks(app)
+            self.assertFalse(passed)
+            self.assertIn("contract:test_contract.test_deliveries_are_served_at_the_same_time", failing)
+
 
 if __name__ == "__main__":
     unittest.main()

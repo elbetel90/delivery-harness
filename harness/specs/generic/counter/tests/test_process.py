@@ -9,7 +9,7 @@ import json
 import ssl
 import tempfile
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 import os
 import select
 import subprocess
@@ -25,6 +25,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ProcessTest(unittest.TestCase):
+    """Every test here starts the app; _FILES_AT_START is taken before the first one."""
+
     def _exits(self, secret):
         proc = subprocess.run(
             [sys.executable, "-m", "counter"],
@@ -99,6 +101,14 @@ class ProcessTest(unittest.TestCase):
     def test_the_smoke_delivery_does_not_change_later_tickets(self):
         _smoke_then_ticket(self, {"APP_TOKEN": "app-tok", "PORT": "0"})
 
+    def test_deliveries_are_served_at_the_same_time(self):
+        _burst(self, {"APP_TOKEN": "app-tok", "PORT": "0"})
+
+    def test_the_app_writes_nothing_into_its_own_folder(self):
+        _smoke_then_ticket(self, {"APP_TOKEN": "app-tok", "PORT": "0"})
+        added = sorted(_own_files() - _FILES_AT_START)
+        self.assertEqual(added, [], "the app's files belong in APP_STATE_DIR, not in its code folder")
+
 
 def _env(updates):
     env = os.environ.copy()
@@ -106,8 +116,20 @@ def _env(updates):
     env.pop("FACTORY_TOKEN", None)
     env.pop("REGISTRATION_SECRET", None)
     env["PYTHONUNBUFFERED"] = "1"
+    # Every start gets a fresh state folder, the way the harness gives each app its own.
+    env["APP_STATE_DIR"] = tempfile.mkdtemp(prefix="app-state-")
     env.update(updates)
     return env
+
+
+def _own_files():
+    """Every file under the app's folder except compiled Python."""
+    return {str(path.relative_to(ROOT)) for path in ROOT.rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
+
+
+# Before any test starts the app, so a file any of them leaves behind is seen.
+_FILES_AT_START = _own_files()
 
 
 def _banner(proc):
@@ -175,6 +197,8 @@ class _World(BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         self.server.calls.append(raw)
+        if getattr(self.server, "delay", 0):
+            time.sleep(self.server.delay)
         try:
             ident = json.loads(raw.decode("utf-8")).get("id")
         except (ValueError, AttributeError):
@@ -194,9 +218,9 @@ class _World(BaseHTTPRequestHandler):
         return
 
 
-def _smoke_then_ticket(case, env):
-    """The harness's smoke delivery must not change how later tickets are served:
-    a real ticket after it still goes to the world at WORLD_MCP_URL."""
+def _tls_world(case, delay=0.0):
+    """A stand-in world over TLS on loopback, serving each call on its own thread.
+    Returns (world, cert); world.calls records every call."""
     folder = tempfile.mkdtemp()
     cert, key = os.path.join(folder, "cert.pem"), os.path.join(folder, "key.pem")
     config = os.path.join(folder, "openssl.cnf")
@@ -209,12 +233,21 @@ def _smoke_then_ticket(case, env):
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.CalledProcessError):
         case.skipTest("openssl is not available to make a test certificate")
-    world = HTTPServer(("127.0.0.1", 0), _World)
+    world = ThreadingHTTPServer(("127.0.0.1", 0), _World)
+    world.daemon_threads = True
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert, key)
     world.socket = context.wrap_socket(world.socket, server_side=True)
     world.calls = []
+    world.delay = delay
     threading.Thread(target=world.serve_forever, daemon=True).start()
+    return world, cert
+
+
+def _smoke_then_ticket(case, env):
+    """The harness's smoke delivery must not change how later tickets are served:
+    a real ticket after it still goes to the world at WORLD_MCP_URL."""
+    world, cert = _tls_world(case)
     env = dict(env, SSL_CERT_FILE=cert,
                WORLD_MCP_URL="https://127.0.0.1:%s/mcp" % world.server_address[1])
     proc = subprocess.Popen([sys.executable, "-m", "counter"], cwd=str(ROOT), env=_env(env),
@@ -232,6 +265,59 @@ def _smoke_then_ticket(case, env):
         while not world.calls and time.time() < deadline:
             time.sleep(0.05)
         case.assertTrue(world.calls, "after the smoke delivery a real ticket must still call the world")
+    finally:
+        _stop(proc)
+        world.shutdown()
+        world.server_close()
+
+
+BURST = 6
+WORLD_DELAY = 1.0
+
+
+def _burst(case, env):
+    """Deliveries arrive at the same time and each deadline counts from when it was sent
+    (CONTRACT.md): several tickets sent at once must be answered about as fast as one,
+    not one after another. The stand-in world takes WORLD_DELAY seconds per call."""
+    world, cert = _tls_world(case, delay=WORLD_DELAY)
+    env = dict(env, SSL_CERT_FILE=cert,
+               WORLD_MCP_URL="https://127.0.0.1:%s/mcp" % world.server_address[1])
+    proc = subprocess.Popen([sys.executable, "-m", "counter"], cwd=str(ROOT), env=_env(env),
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        _bind, port = _banner(proc)
+        answers = {}
+        start = time.time()
+
+        def send(index):
+            ticket = {"kind": "ticket.created", "virtual_now": "2026-12-14T00:00:00Z",
+                      "request_id": "burst-%d" % index,
+                      "payload": {"ticket_id": "T-20%02d" % index, "order_id": "O-20%02d" % index}}
+            data = json.dumps(ticket).encode("utf-8")
+            request = Request("http://127.0.0.1:%s/deliver" % port, data=data, headers={
+                "Content-Type": "application/json", "Authorization": "Bearer app-tok"})
+            try:
+                status = urlopen(request, timeout=55).getcode()
+            except HTTPError as exc:
+                status = exc.code
+            except Exception as exc:
+                status = type(exc).__name__
+            answers[index] = (status, time.time() - start)
+
+        threads = [threading.Thread(target=send, args=(index,), daemon=True) for index in range(BURST)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(60)
+        statuses = sorted(str(status) for status, _took in answers.values())
+        case.assertEqual(statuses, ["200"] * BURST, "every delivery in a burst is answered")
+        times = sorted(took for _status, took in answers.values())
+        first, last = times[0], times[-1]
+        # One after another, the last answer would come about BURST times later than the first.
+        case.assertLessEqual(
+            last, first * 2.5 + 2 * WORLD_DELAY,
+            "%d deliveries sent at once took %.1fs; the first took %.1fs: serve each delivery on "
+            "its own thread (CONTRACT.md)" % (BURST, last, first))
     finally:
         _stop(proc)
         world.shutdown()
