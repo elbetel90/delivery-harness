@@ -2,6 +2,22 @@
 
 Git commit and branch rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Submission documents
+
+- [DESIGN.md](DESIGN.md): the processes, where the checks live and what each one misses, the gate rule, and the change-over.
+- [RELEASES.md](RELEASES.md): every release of the graded runs, with its commit and gate verdict.
+- [RESULTS.md](RESULTS.md): scores, cost per run, stage and delivery, and one routing choice.
+- [CLAIMS.md](CLAIMS.md): what the harness does, each claim with the file behind it, and the gaps.
+
+The evidence they cite is exported from the harness database, one file per run in each folder:
+
+```sh
+python3 -m harness export <run_id> --evidence .        # conversations/ deliveries/ ledger/ gate/ releases/ molds/
+python3 -m harness.debrief <saved-debrief.md> --out results --evidence .   # results/<run>.json and .md
+```
+
+`results/raw/` holds the Sim Hours debrief pages as saved; `results/<run>.json` is read from them.
+
 ## Reachability
 
 Register with Relay. The harness connects out to Sim Hours. No public hostname is required.
@@ -55,7 +71,7 @@ The relay process answers within the deadline and only queues work. The worker d
 
 ## Local run against a mock Sim Hours
 
-`sim/` plays Sim Hours on `https://localhost`: the relay, the run's world (discovery, practice and live services, approvals decided and refunds settled on the virtual clock), and one Halden Trail shift. It never contacts the real Sim Hours.
+`sim/` is kept on the harness machine and is not in this repository. It plays Sim Hours on `https://localhost`: the relay, the run's world (discovery, practice and live services, approvals decided and refunds settled on the virtual clock), and one Halden Trail shift. It never contacts the real Sim Hours.
 
 ```sh
 python3 -m sim run --spawn --minutes 20
@@ -63,7 +79,7 @@ python3 -m sim run --spawn --minutes 20
 
 `--spawn` starts the relay and the worker with a fresh database, a local product repo, and the holdout store, using settings written to `<work>/harness.env`. Shell settings win over `.env`, so the real relay key is not used. The shift sends the worked examples and boundary cases in bursts, a help-desk 503 window, a duplicated approval decision, the change order, post-change tickets, and re-sends under new request ids. The report in `<work>/report.json` lists each ticket's result against the world's end state, missed deliveries, and the questions asked.
 
-The gate's holdout checks are in `sim/holdout.py`. `python3 -c "from sim.holdout import install; install('<dir>')"` copies them into a holdout store outside the product repo. They start the built app from `HOLDOUT_TARGET` against a private copy of the world.
+The Halden Trail holdout checks were written by hand in `sim/holdout.py` (not in this repository). `python3 -c "from sim.holdout import install; install('<dir>')"` copies them into a holdout store outside the product repo. They start the built app from `HOLDOUT_TARGET` against a private copy of the world.
 
 ## Architecture
 
@@ -87,7 +103,7 @@ A GitHub App is used when `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, and `GITHUB
 
 ## Holdouts
 
-Holdouts are the checks an examiner writes from the client's rules. The examiner is not the builder. The checks live in a separate store, outside this tree, and the builder process does not receive that store's credentials. A version is released only after those checks pass and a person has approved them, or the operator has set `CHECKS_APPROVED=1` in the harness environment. That flag is not read from the product repo. Builders receive the verdict, not the checks.
+Holdouts are checks written from the client's rules by someone other than the builder. Today they exist for Halden Trail only, written by hand; `harness/gate/examine.py` has an examiner process, but the worker does not run it (CLAIMS.md). The checks live in a separate store, outside this tree, and the builder process does not receive that store's credentials. A version is released only after those checks pass and a person has approved them, or the operator has set `CHECKS_APPROVED=1` in the harness environment. That flag is not read from the product repo. Builders receive the verdict, not the checks.
 
 A reviewer checks two things. The builder job spec has no holdout remote. A clone of the product repo has no holdout files. The holdout credential is a different key from the product GitHub App key. The gate process is the only process that receives the holdout read location.
 
@@ -104,4 +120,4 @@ This section credits open-source tools and published techniques this factory use
 - `harness/` is the factory: the front door, the worker, the gate, the runtime, the change path, and the evidence pack.
 - `returns/` is the policy library a generated app may import. The factory does not import it.
 - `counter/` is the app that serves a delivery on loopback with the app token.
-- `sim/` is the mock Sim Hours used for local runs and the holdout checks.
+- `sim/` is the mock Sim Hours used for local runs and the holdout checks. It is kept local and is not committed.

@@ -46,5 +46,15 @@ rebuilt it as 1.0.1 (`gate/01a28e11-5fa6-763b-88a7-39477734cb39.json`).
 | `fcd904ca` | 1.0.0 | `efc4088387` | 2026-12-19 15:26 UTC | passed 2026-12-19T15:27:11Z | no (replaced) | larkspur-order-1 |
 | `fcd904ca` | 1.1.0 | `b6e5160451` | 2026-12-19 15:47 UTC | passed 2026-12-19T15:47:35Z | yes | larkspur-change-1 |
 
+## Larkspur Pantry, attempt 3 `01a29044-0ce7-7359-a452-e44f3355324b` (score 80)
+
+| Product | Version | Commit | Committed | Gate | Live at end | Order |
+|---|---|---|---|---|---|---|
+| `0ce26c2b` | 1.0.0 | `ed2597622f` | 2026-12-19 22:04 UTC | passed 2026-12-19T22:04:53Z | no (replaced) | larkspur-order-1 |
+| `0ce26c2b` | 1.1.0 | `981752df4f` | 2026-12-19 22:24 UTC | passed 2026-12-19T22:24:34Z | yes | larkspur-change-1 |
+
+The change order went live and was reported (`releases/01a29044-0ce7-7359-a452-e44f3355324b.json`,
+`change_reports`).
+
 Every Larkspur release is dated Saturday 19 December, after Friday's scenario opened
 (Friday 06:00 UTC).

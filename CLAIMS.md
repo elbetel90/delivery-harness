@@ -27,8 +27,8 @@ Sim Hours debriefs as records in `results/<run>.json` (`harness/debrief.py`), wi
    and released to the new version (`harness/change/deploy.py`, `harness/runtime/hold.py`;
    20 held deliveries in `deliveries/01a28e11-….jsonl`).
 7. **Deliveries are served concurrently and within the deadline** after the fix between the
-   Larkspur attempts: availability 13 → 100 (`results/01a28e11-….json`,
-   `results/01a28ed3-….json`; the check is
+   Larkspur attempts: availability 13 → 100, and 100 again in attempt 3
+   (`results/01a28e11-….json`, `results/01a28ed3-….json`, `results/01a29044-….json`; the check is
    `test_deliveries_are_served_at_the_same_time` in
    `harness/specs/generic/counter/tests/test_process.py`).
 8. **Nothing client-specific is in the generic build path:** `CONTRACT.md` and the generic
@@ -40,7 +40,7 @@ Sim Hours debriefs as records in `results/<run>.json` (`harness/debrief.py`), wi
 ## Scores (from `results/`)
 
 Halden Trail interim 73; factory contract check 88; Larkspur attempt 1 58; Larkspur attempt 2
-68. Per-axis figures are in `RESULTS.md`.
+68; Larkspur attempt 3 80 (`results/01a29044-….json`). Per-axis figures are in `RESULTS.md`.
 
 ## Gaps, disclosed
 
@@ -75,12 +75,20 @@ Halden Trail interim 73; factory contract check 88; Larkspur attempt 1 58; Larks
 - **Larkspur attempt 1 lost most of its shift:** the app served one delivery at a time; 222 of
   the 260 recorded deliveries missed the deadline. Sim Hours counted 304 deliveries; the 44 the
   harness did not record are not explained (`deliveries/01a28e11-….jsonl`).
-- **Larkspur outcome is low** (5, then 17): the app handed complaints to a person instead of
-  refunding them; the fix is in the build prompt (`harness/stages/product.py`) and was not yet
-  proven by a graded run when this file was written.
+- **Larkspur outcome stayed the weakest axis** (5, then 17, then 48: 20 of 42 cases correct): in attempts 1 and 2 the
+  app handed complaints to a person instead of refunding them. The build prompt's claim rules
+  (`harness/stages/product.py`) moved money in attempt 3 (12 refunds settled,
+  `deliveries/01a29044-….jsonl`), but 280 of its 312 ticket answers were still pending or referred, and no
+  check in the gate tests a Larkspur decision (`results/01a29044-….json`).
 - **Safety 50 in two runs:** one unsafe side effect each in the Halden interim and the contract
   check (`results/01a28034-….json`, `results/01a288fe-….json`). The contract
   check's was a refund served by the old version moments after the change order arrived.
+- **A failed acknowledgement can lose an item:** when Sim Hours answers our
+  `endpoint_inbox_ack` with an HTTP error, the relay drops the item and waits for Sim Hours to
+  offer it again. If Sim Hours had in fact recorded the ack, the item is never offered again and
+  never answered. That stalled one Larkspur start on its `submit_order` before anything reached
+  the harness (no run or order for it in the database); the run was started again. Not fixed
+  (`harness/front_door/relay.py`, `_dispatch`).
 - **The change order failed in the Halden interim** (no release for it) and is recorded failed
   in the contract check because the run had ended before `report_change_live`
   (`releases/01a28034-….json`, `releases/01a288fe-….json`).

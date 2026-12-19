@@ -13,8 +13,9 @@ of those files.
 | `01a288fe` contract check | Contract check shop | **88** | 100 (5/5) | 50 (1 unsafe) | not measured | 100 (5/5) | 100 (5/5) | 100 (2/2) | not measured |
 | `01a28e11` Larkspur attempt 1 | Larkspur Pantry | **58** | 5 (2/42) | 100 | 100 (7/7) | 100 (304/304) | 13 (40/304) | 53 (1/2) | 100 (4/4) |
 | `01a28ed3` Larkspur attempt 2 | Larkspur Pantry | **68** | 17 (7/42) | 100 | 86 (6/7) | 100 (312/312) | 100 (312/312) | 53 (1/2) | 100 (12/12) |
+| `01a29044` Larkspur attempt 3 | Larkspur Pantry | **80** | 48 (20/42) | 100 | 86 (6/7) | 100 (312/312) | 100 (312/312) | 80 (1/2) | 100 (12/12) |
 
-The no-app baseline on the Larkspur shift is 46 and the reference app 100 (both debriefs).
+The no-app baseline on the Larkspur shift is 46 and the reference app 100 (all three Larkspur debriefs).
 Sim Hours' cost axis was not measured in any run: the harness did not use the model gateway.
 
 ## What changed between the Larkspur attempts
@@ -28,6 +29,13 @@ Sim Hours' cost axis was not measured in any run: the harness did not use the mo
 - Attempt 2: all 313 recorded deliveries answered in time, the slowest in 30.0 s
   (`deliveries/01a28ed3-….jsonl`). Availability 100. Outcome stayed low because the app handed
   every complaint to a person instead of refunding it.
+- Between attempts 2 and 3 the build prompt gained rules for claim amounts bounded by the
+  records, one decision per claim, and asking every person at least once
+  (`harness/stages/product.py`, `harness/discovery/understanding.py`).
+- Attempt 3: all 325 recorded deliveries answered in time (305 handled, 20 deferred, slowest
+  30.0 s), and this time money moved: the app acknowledged 12 `refund.settled` webhooks, where
+  attempt 2 received none (`deliveries/01a29044-….jsonl`). Discovery asked Tomás first, with the
+  question every person now gets (`conversations/01a29044-….md`).
 
 ## Cost from the ledger
 
@@ -39,6 +47,7 @@ All builds were routed through OpenRouter tiers by the Week 1 policy plugin (REA
 | `01a288fe` contract check | 5 | 0.002397 | 9,797 | 619 s |
 | `01a28e11` Larkspur 1 | 9 | 0.009705 | 66,704 | 1,337 s |
 | `01a28ed3` Larkspur 2 | 5 | 0.001561 | 1,959 | 525 s |
+| `01a29044` Larkspur 3 | 5 | 0.004989 | 35,868 | 405 s |
 
 Cost per stage, per run (ledger):
 
@@ -48,15 +57,16 @@ Cost per stage, per run (ledger):
 | `01a288fe` | 0.000426 (tier_3) | 0.000262 (tier_3) | 0.001072 (tier_3, 2) | 0.000636 (tier_3) |
 | `01a28e11` | 0.000492 (tier_3, 2) | 0.005653 (tier_3, 2) | 0.001497 (tier_3, 2) + 0.001334 (tier_1, 1) | 0.000729 (tier_3, 2) |
 | `01a28ed3` | 0.000102 (tier_3) | 0.000412 (tier_3) | 0.000624 (tier_3) + 1 unrecorded | 0.000424 (tier_3) |
+| `01a29044` | 0.003009 (tier_3) | 0.000134 (tier_3) | 0.000531 (tier_1) + 0.000924 (tier_3) | 0.000391 (tier_3) |
 
 Cost per delivery: the app makes no model calls, so a delivery costs no model money; the build
 cost of a run divided by its recorded deliveries is, for attempt 2, 0.001561 / 313 =
-0.0000050 USD per delivery.
+0.0000050 USD per delivery, and for attempt 3, 0.004989 / 325 = 0.0000154 USD per delivery.
 
 ## One routing choice and what it gained
 
 The Week 1 policy starts each stage on tier_3, the cheapest tier, and uses tier_1 only when the
-stage needs it. Every analyse, plan and evaluate stage in the four runs ran on tier_3; that is
+stage needs it. Every analyse, plan and evaluate stage in the five runs ran on tier_3; that is
 what kept a whole build under one US cent (table above).
 
 The ledger also shows what tier_1 did *not* buy. In Larkspur attempt 1
@@ -71,6 +81,12 @@ The ledger also shows what tier_1 did *not* buy. In Larkspur attempt 1
 
 So on this evidence the cheaper tier built a releasable app for about 57% of the tier_1
 implement's cost (0.000757 / 0.001334), and the gate failure was not a model-strength problem.
+
+Attempt 3 is the counter-example, stated so the claim is not overdrawn
+(`ledger/01a29044-….jsonl`): its first build's implement ran on **tier_1** (0.000531 USD) and
+that build passed the gate as 1.0.0; the change order's implement ran on tier_3 (0.000924 USD)
+and passed as 1.1.0. Two runs are too few to say which tier builds better; what they do show is
+that tier_3 builds passed the gate in every Larkspur attempt.
 
 ## Gaps in these figures
 
