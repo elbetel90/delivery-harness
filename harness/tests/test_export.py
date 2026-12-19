@@ -51,6 +51,52 @@ class ExportTest(unittest.TestCase):
                 os.environ["HARNESS_DATABASE_URL"] = previous_db
             os.unlink(database)
 
+    def test_evidence_folders_are_written_without_the_token(self):
+        connection, database = self._database()
+        self._fixture(connection)
+        from harness.gate.results import record
+
+        # Only the gate writes gate_results; the test uses the gate's own writer.
+        record(connection, "order-1", False, ["contract:test_contract.test_x"], 1200)
+        connection.commit()
+        connection.close()
+        work = tempfile.mkdtemp()
+        previous_db = os.environ.get("HARNESS_DATABASE_URL")
+        try:
+            os.environ["HARNESS_DATABASE_URL"] = database
+            out = Path(work) / "evidence"
+            status = main(["export", "run-1", "--evidence", str(out), "--checkouts", str(Path(work) / "none")])
+            self.assertEqual(status, 0)
+            for folder in ("conversations", "deliveries", "ledger", "gate", "releases", "molds"):
+                self.assertTrue(any((out / folder).iterdir()), folder)
+            text = "".join(path.read_text() for path in out.rglob("*") if path.is_file())
+            self.assertNotIn("factory-token-value", text)
+            self.assertNotIn("app-token-value", text)
+            self.assertIn("What is success?", (out / "conversations" / "run-1.md").read_text())
+            delivery = json.loads((out / "deliveries" / "run-1.jsonl").read_text().splitlines()[0])
+            self.assertEqual((delivery["request_id"], delivery["status"]), ("req-1", "handled"))
+            self.assertIsNone(delivery["summary"])  # it held the token
+            stage = json.loads((out / "ledger" / "run-1.jsonl").read_text().splitlines()[0])
+            self.assertEqual((stage["stage"], stage["model"]), ("implement", "tier_1"))
+            gate = json.loads((out / "gate" / "run-1.json").read_text())
+            self.assertEqual(gate["results"][0]["failing_ids"], ["contract:test_contract.test_x"])
+            self.assertIs(gate["results"][0]["pass"], False)
+            releases = json.loads((out / "releases" / "run-1.json").read_text())
+            self.assertEqual(releases["releases"][0]["version"], "v1")
+            self.assertIsNone(releases["releases"][0]["committed_at"])  # no checkout here
+            # The plain export is unchanged by the option.
+            self.assertFalse((Path(work) / "export").exists())
+        finally:
+            if previous_db is None:
+                os.environ.pop("HARNESS_DATABASE_URL", None)
+            else:
+                os.environ["HARNESS_DATABASE_URL"] = previous_db
+            os.unlink(database)
+
+    def test_a_bad_evidence_option_is_refused(self):
+        self.assertEqual(main(["export", "run-1", "--evidence"]), 1)
+        self.assertEqual(main(["export", "run-1", "--other", "x"]), 1)
+
     def test_export_directory_is_gitignored(self):
         completed = subprocess.run(
             ["git", "check-ignore", "-q", "export/run-1/evidence.json"],
