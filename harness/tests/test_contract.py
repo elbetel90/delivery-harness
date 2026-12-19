@@ -65,6 +65,14 @@ class ContractTest(unittest.TestCase):
         self.assertIn("saying it is attached counts as given", task)
         self.assertIn("saying it is missing or not sent counts as not given", task)
 
+    def test_a_part_never_takes_the_whole_and_a_claim_is_decided_once(self):
+        task = GENERIC_IMPLEMENT_TASK
+        self.assertIn("part of an order (one item, some items) never takes the order's whole total", task)
+        self.assertIn("equals or comes close to the whole total, hand off and move no money", task)
+        self.assertIn("Decide once per claim on an order too, not only per ticket", task)
+        self.assertIn("merged into the first ticket", task)
+        self.assertIn("a different claim on the same order is decided on its own", task)
+
     def test_the_generic_prompt_carries_no_client_amount(self):
         # Amounts from one client's tickets or rules (refund limits, meal prices) never appear.
         for figure in ("300", "12.50", "9.50", "299.99", "300.01", "59.00", "20"):
@@ -116,6 +124,30 @@ class RuntimeStateTest(unittest.TestCase):
         self.assertNotIn(".counter-state.sqlite", staged)
         self.assertNotIn("state.sqlite-wal", staged)
         self.assertTrue((repo / ".counter-state.sqlite").exists())
+
+
+class EveryoneAskedTest(unittest.TestCase):
+    def test_round_one_reaches_a_person_who_is_only_ever_a_second_asker(self):
+        from harness.discovery.understanding import EVERYONE_QUESTION, UnderstandingPlanner
+
+        # Two people share every group a core question names; the second is never first asker.
+        people = [{"id": "lead", "display_name": "Lead", "role": "support lead"},
+                  {"id": "boss", "display_name": "Boss", "role": "operations manager"},
+                  {"id": "money", "display_name": "Money", "role": "finance"},
+                  {"id": "seller", "display_name": "Seller", "role": "account manager"}]
+        planner = UnderstandingPlanner(lambda: [], cap=8)
+        batch = planner(people, [])["questions"]
+        self.assertLessEqual(len(batch), 4)  # round 1 is half the cap
+        self.assertEqual({item["persona_id"] for item in batch}, {"lead", "boss", "money", "seller"})
+        self.assertIn({"persona_id": "seller", "question": EVERYONE_QUESTION}, batch)
+
+    def test_a_person_already_reached_is_not_asked_the_extra_question(self):
+        from harness.discovery.understanding import EVERYONE_QUESTION, UnderstandingPlanner
+
+        people = [{"id": "lead", "display_name": "Lead", "role": "support lead"},
+                  {"id": "boss", "display_name": "Boss", "role": "operations manager"}]
+        batch = UnderstandingPlanner(lambda: [], cap=60)(people, [])["questions"]
+        self.assertNotIn(EVERYONE_QUESTION, [item["question"] for item in batch])
 
 
 class BriefTest(unittest.TestCase):
