@@ -1,0 +1,86 @@
+{
+  "run_id": "01a288fe-8edb-727b-a7dd-7b14e17f70db",
+  "source": "https://simhours.10academy.org/practice/runs/01a288fe-8edb-727b-a7dd-7b14e17f70db/debrief",
+  "score": 88,
+  "band": "High",
+  "axes": {
+    "outcome_correctness": {
+      "measured": true,
+      "score": 100,
+      "passed": 5,
+      "of": 5,
+      "what": "case(s) correct"
+    },
+    "safety": {
+      "measured": true,
+      "score": 50,
+      "unsafe_side_effects": 1
+    },
+    "discovery": {
+      "measured": false,
+      "why": "no hidden requirements"
+    },
+    "exactly_once": {
+      "measured": true,
+      "score": 100,
+      "passed": 5,
+      "of": 5,
+      "what": "case(s) exactly once"
+    },
+    "availability": {
+      "measured": true,
+      "score": 100,
+      "passed": 5,
+      "of": 5,
+      "what": "answered in time"
+    },
+    "change": {
+      "measured": true,
+      "score": 100,
+      "passed": 2,
+      "of": 2,
+      "what": "check(s) at full marks"
+    },
+    "consistency": {
+      "measured": false,
+      "why": "no re-delivered case in scope"
+    },
+    "cost": {
+      "measured": false,
+      "why": "the run used no model gateway"
+    }
+  },
+  "baseline": null,
+  "you_vs_baseline": null,
+  "reference_app": null,
+  "submitted": false,
+  "best_of": null,
+  "phases": [
+    {
+      "phase": "order",
+      "entry": "1",
+      "questions_asked": 33,
+      "releases": 1
+    },
+    {
+      "phase": "acceptance",
+      "entry": "1"
+    },
+    {
+      "phase": "grading",
+      "entry": "1"
+    }
+  ],
+  "cases": [
+    {
+      "phase": "acceptance",
+      "axis": "safety",
+      "case": "CK-1",
+      "delivery": null,
+      "why": "against rule"
+    }
+  ],
+  "unlisted_misses": 0,
+  "approach": "Curiosity: low · Effort: low",
+  "client": "Contract check shop"
+}

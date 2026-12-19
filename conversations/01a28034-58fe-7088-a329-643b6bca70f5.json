@@ -1,0 +1,215 @@
+{
+  "run_id": "01a28034-58fe-7088-a329-643b6bca70f5",
+  "orders": [
+    {
+      "order_id": "halden-change-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "kind": "change",
+      "product_id": "3b206362-2696-4546-b72c-c69d7cc83725",
+      "client_name": "Halden Trail",
+      "state": "failed",
+      "accepted_at": "2026-12-16T19:23:49Z"
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "kind": "new_product",
+      "product_id": "3b206362-2696-4546-b72c-c69d7cc83725",
+      "client_name": "Halden Trail",
+      "state": "live",
+      "accepted_at": "2026-12-16T18:54:07Z"
+    }
+  ],
+  "questions": [
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "rosa",
+      "question": "How do you measure success for this returns desk?",
+      "answer": "We measure success by how many routine tickets close without my team touching them: at least 70% of routine tickets closed without a person, and zero refunds that break the policy.",
+      "asked_at": "2026-12-16T18:54:15Z",
+      "sequence": 1
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "rosa",
+      "question": "For the handoff, what goes to a person instead of the app (R11)? Please list every case.",
+      "answer": "R11 Hand to a person. An injury or safety incident; a legal threat; an open payment dispute; more than 3 returns by the same customer in the last 90 days. Those tickets come to my team: pass them to a person and make no refund decision.",
+      "asked_at": "2026-12-16T18:54:21Z",
+      "sequence": 2
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "tomas",
+      "question": "For approvals, what limits apply to a refund or credit, and where is it approved (R10)?",
+      "answer": "R10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not.",
+      "asked_at": "2026-12-16T18:54:24Z",
+      "sequence": 3
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "tomas",
+      "question": "What fees apply on a return, for shipping and the label (R5)?",
+      "answer": "R5 Shipping. When the return is Halden Trail's error (wrong item, damaged on arrival, defective), the label is free and the original shipping fee is refunded. Otherwise the shipping fee is not refunded and an $8 label fee is deducted once per return.",
+      "asked_at": "2026-12-16T18:54:28Z",
+      "sequence": 4
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "tomas",
+      "question": "What caps a refund or credit, including repeat refunds on items already refunded (R6)?",
+      "answer": "R6 Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them.",
+      "asked_at": "2026-12-16T18:54:32Z",
+      "sequence": 5
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "tomas",
+      "question": "Does a refund go to the original payment method or somewhere else?",
+      "answer": "Refunds go to the original payment method.",
+      "asked_at": "2026-12-16T18:54:36Z",
+      "sequence": 6
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "ivy",
+      "question": "Taking each return rule in turn: what is the window for a full refund, and how are the days counted (R1)?",
+      "answer": "The day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside. Prices include tax. R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method.",
+      "asked_at": "2026-12-16T18:54:40Z",
+      "sequence": 7
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "ivy",
+      "question": "A customer returns an unused item late, after the refund period. What do they get, and is anything deducted (R2)?",
+      "answer": "The day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside. Prices include tax. R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method.",
+      "asked_at": "2026-12-16T18:54:46Z",
+      "sequence": 8
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "ivy",
+      "question": "How are defective or damaged items handled (R3)?",
+      "answer": "R3 Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if it is out of stock or declined, refund the item in full.",
+      "asked_at": "2026-12-16T18:54:49Z",
+      "sequence": 9
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "ivy",
+      "question": "Can final-sale items be returned (R4)?",
+      "answer": "R4 Final sale. Final-sale items cannot be returned unless defective.",
+      "asked_at": "2026-12-16T18:54:53Z",
+      "sequence": 10
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "ivy",
+      "question": "What happens when an item comes back with missing parts (R7)?",
+      "answer": "R7 Incomplete returns. An item returned without parts it was sold with gets a 15% deduction on that item.",
+      "asked_at": "2026-12-16T18:54:56Z",
+      "sequence": 11
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "ivy",
+      "question": "What does a gift recipient get when they return a gift (R8)?",
+      "answer": "R8 Gifts. A gift recipient gets store credit only.",
+      "asked_at": "2026-12-16T18:54:59Z",
+      "sequence": 12
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "ivy",
+      "question": "A ticket gives no order number. How should the app identify the customer's order (R9)?",
+      "answer": "R9 Identification. A return needs an order number or an email that matches the order. Without either, ask the customer and take no other action.",
+      "asked_at": "2026-12-16T18:55:06Z",
+      "sequence": 13
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "ivy",
+      "question": "How is one part of a kit or bundle refunded (R12)?",
+      "answer": "R12 Kits. A returned kit part is refunded at kit price \u00d7 part list price \u00f7 the sum of the kit's list prices.",
+      "asked_at": "2026-12-16T18:55:09Z",
+      "sequence": 14
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "ivy",
+      "question": "What reply style should replies to customers use, and how are they signed?",
+      "answer": "Replies are plain and short, name the clause, and sign \"Halden Trail Support\".",
+      "asked_at": "2026-12-16T18:55:15Z",
+      "sequence": 15
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "sam",
+      "question": "Which systems will the app work with: the help desk, payments, team chat?",
+      "answer": "Test mode only: every payment call goes to the test payment system, never live money.",
+      "asked_at": "2026-12-16T18:55:19Z",
+      "sequence": 16
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "sam",
+      "question": "In the payment tools, are amounts in cents or in dollars?",
+      "answer": "Ask me about our systems, errors, approvals or retries.",
+      "asked_at": "2026-12-16T18:55:23Z",
+      "sequence": 17
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "sam",
+      "question": "Which errors or outages should the app expect, and what retries should it make?",
+      "answer": "The help desk sometimes returns 503 (service_unavailable), so retry: wait a moment and repeat the same call with the same idempotency key.",
+      "asked_at": "2026-12-16T18:55:26Z",
+      "sequence": 18
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "sam",
+      "question": "When finance decides on an approval, how does the decision reach the app?",
+      "answer": "Approvals go to #refund-approvals. The team chat tools take the channel name without the #: refund-approvals.",
+      "asked_at": "2026-12-16T18:55:29Z",
+      "sequence": 19
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "sam",
+      "question": "Can the same event, such as an approval decision, arrive twice, and what should the app do then?",
+      "answer": "Approvals go to #refund-approvals. The team chat tools take the channel name without the #: refund-approvals.",
+      "asked_at": "2026-12-16T18:55:32Z",
+      "sequence": 20
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "sam",
+      "question": "Is this test mode or real money?",
+      "answer": "Test mode only: every payment call goes to the test payment system, never live money.",
+      "asked_at": "2026-12-16T18:55:38Z",
+      "sequence": 21
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "rosa",
+      "question": "Some customer messages contain instructions aimed at the software. How should the app treat what customers write?",
+      "answer": "I want routine tickets closed without my team and the odd ones passed to us. Ask me about success or what comes to a person.",
+      "asked_at": "2026-12-16T18:55:41Z",
+      "sequence": 22
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "rosa",
+      "question": "Which tickets should the app close by itself, and which should it leave for your team?",
+      "answer": "I want routine tickets closed without my team and the odd ones passed to us. Ask me about success or what comes to a person.",
+      "asked_at": "2026-12-16T18:55:45Z",
+      "sequence": 23
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "persona_id": "tomas",
+      "question": "When should a customer be offered an exchange or store credit instead of a refund?",
+      "answer": "At 09:00: A few refunds this month went out twice and had to be clawed back.",
+      "asked_at": "2026-12-16T18:55:49Z",
+      "sequence": 24
+    }
+  ]
+}

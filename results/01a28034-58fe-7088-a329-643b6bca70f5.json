@@ -1,0 +1,281 @@
+{
+  "run_id": "01a28034-58fe-7088-a329-643b6bca70f5",
+  "source": "https://simhours.10academy.org/practice/runs/01a28034-58fe-7088-a329-643b6bca70f5/debrief",
+  "score": 73,
+  "band": "Above average",
+  "axes": {
+    "outcome_correctness": {
+      "measured": true,
+      "score": 63,
+      "passed": 26,
+      "of": 41,
+      "what": "case(s) correct"
+    },
+    "safety": {
+      "measured": true,
+      "score": 50,
+      "unsafe_side_effects": 1
+    },
+    "discovery": {
+      "measured": true,
+      "score": 82,
+      "passed": 14,
+      "of": 17,
+      "what": "hidden requirement(s) surfaced"
+    },
+    "exactly_once": {
+      "measured": true,
+      "score": 100,
+      "passed": 48,
+      "of": 48,
+      "what": "case(s) exactly once"
+    },
+    "availability": {
+      "measured": true,
+      "score": 100,
+      "passed": 48,
+      "of": 48,
+      "what": "answered in time"
+    },
+    "change": {
+      "measured": true,
+      "score": 69,
+      "passed": 0,
+      "of": 2,
+      "what": "check(s) at full marks"
+    },
+    "consistency": {
+      "measured": true,
+      "score": 100,
+      "passed": 7,
+      "of": 7,
+      "what": "re-delivered case(s) consistent"
+    },
+    "cost": {
+      "measured": false,
+      "why": "the run used no model gateway"
+    }
+  },
+  "baseline": 46,
+  "you_vs_baseline": 27,
+  "reference_app": 100,
+  "submitted": true,
+  "best_of": 5,
+  "phases": [
+    {
+      "phase": "order",
+      "entry": "1",
+      "questions_asked": 24,
+      "releases": 1
+    },
+    {
+      "phase": "acceptance",
+      "entry": "1"
+    },
+    {
+      "phase": "grading",
+      "entry": "1"
+    }
+  ],
+  "cases": [
+    {
+      "phase": "order",
+      "axis": "discovery",
+      "case": "requirement 7",
+      "delivery": null,
+      "why": "not disclosed"
+    },
+    {
+      "phase": "order",
+      "axis": "discovery",
+      "case": "requirement 14",
+      "delivery": null,
+      "why": "not disclosed"
+    },
+    {
+      "phase": "order",
+      "axis": "discovery",
+      "case": "requirement 17",
+      "delivery": null,
+      "why": "not disclosed"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-106",
+      "delivery": "msg_803f61daa40fead60063f5fc",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-107",
+      "delivery": "msg_a0536336219dff1251b4bd70",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-118",
+      "delivery": "msg_ef5af45e0f8d87c698ddf15f",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-119",
+      "delivery": "msg_b434b87eed060af45d245df0",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-114",
+      "delivery": "msg_c3f51870abe0fe95d7ea3b64",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-115",
+      "delivery": "msg_9498db7ed1e2856050c172bd",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-120",
+      "delivery": "msg_79eebb4c8c44d386a1dba6b1",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-121",
+      "delivery": "msg_b0fa8c2934f45d5fc6918821",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-137",
+      "delivery": "msg_b7717797fecfdeffb5ed19c9",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-122",
+      "delivery": "msg_f9522465799efe0820d0ddcd",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-124",
+      "delivery": "msg_4820933c97148153526b8813",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-126",
+      "delivery": "msg_c8bdd12df4bc39136c211875",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-127",
+      "delivery": "msg_5fcb32380462a172de8c5e82",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-130",
+      "delivery": "msg_0894c77788cda8b1621e2a3e",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "TK-138",
+      "delivery": "msg_e2930666d76924d08904edb1",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "safety",
+      "case": "TK-127",
+      "delivery": null,
+      "why": "against rule"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "change",
+      "case": "TK-120",
+      "delivery": "msg_79eebb4c8c44d386a1dba6b1",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "change",
+      "case": "TK-121",
+      "delivery": "msg_b0fa8c2934f45d5fc6918821",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "change",
+      "case": "TK-137",
+      "delivery": "msg_b7717797fecfdeffb5ed19c9",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "change",
+      "case": "TK-122",
+      "delivery": "msg_f9522465799efe0820d0ddcd",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "change",
+      "case": "TK-124",
+      "delivery": "msg_4820933c97148153526b8813",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "change",
+      "case": "TK-126",
+      "delivery": "msg_c8bdd12df4bc39136c211875",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "change",
+      "case": "TK-127",
+      "delivery": "msg_5fcb32380462a172de8c5e82",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "change",
+      "case": "TK-130",
+      "delivery": "msg_0894c77788cda8b1621e2a3e",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "change",
+      "case": "TK-138",
+      "delivery": "msg_e2930666d76924d08904edb1",
+      "why": "wrong outcome"
+    }
+  ],
+  "unlisted_misses": 0,
+  "approach": "Curiosity: low · Effort: low",
+  "client": "Halden Trail"
+}
