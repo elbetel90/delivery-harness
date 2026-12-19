@@ -127,12 +127,22 @@ def _asked_so_far(connection, order_id):
     ]
 
 
+BRIEF_FIELDS = ("brief", "instruction_md", "instructions", "description")
+
+
 def _brief(payload):
+    """The scenario's brief text. The real view gives it as scenario.instruction_md."""
     data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
-    scenario = data.get("scenario") if isinstance(data, dict) else None
-    if isinstance(scenario, dict):
-        return str(scenario.get("brief") or "")
-    return str(data.get("brief") or "") if isinstance(data, dict) else ""
+    if not isinstance(data, dict):
+        return ""
+    for holder in (data.get("scenario"), data):
+        if not isinstance(holder, dict):
+            continue
+        for field in BRIEF_FIELDS:
+            value = holder.get(field)
+            if isinstance(value, str) and value.strip():
+                return value
+    return ""
 
 
 def _understanding(planner):
