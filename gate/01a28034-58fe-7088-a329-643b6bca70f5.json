@@ -1,0 +1,12 @@
+{
+  "run_id": "01a28034-58fe-7088-a329-643b6bca70f5",
+  "results": [
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "pass": true,
+      "failing_ids": [],
+      "elapsed_ms": 17284,
+      "recorded_at": "2026-12-16T19:19:43Z"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "01a28ed3-8eb1-7216-91fd-1f23600c525c",
+  "results": [
+    {
+      "order_id": "larkspur-order-1@01a28ed3-8eb1-7216-91fd-1f23600c525c",
+      "pass": true,
+      "failing_ids": [],
+      "elapsed_ms": 5767,
+      "recorded_at": "2026-12-19T15:27:11Z"
+    },
+    {
+      "order_id": "larkspur-change-1@01a28ed3-8eb1-7216-91fd-1f23600c525c",
+      "pass": true,
+      "failing_ids": [],
+      "elapsed_ms": 6138,
+      "recorded_at": "2026-12-19T15:47:35Z"
+    }
+  ]
+}

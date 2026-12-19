@@ -28,10 +28,16 @@ def export_run(run_id, connection, directory):
     return path
 
 
+USAGE = "usage: python -m harness export <run_id> [--evidence <dir> [--checkouts <dir>]]"
+
+
 def main(argv):
-    """Command entry. argv is ['export', run_id]."""
+    """Command entry. argv is ['export', run_id], optionally with --evidence <dir>
+    (and --checkouts <dir>) to write the code submission's per-run evidence folders."""
+    if len(argv) > 2 and argv[0] == "export":
+        return _evidence_main(argv)
     if len(argv) != 2 or argv[0] != "export":
-        print("usage: python -m harness export <run_id>", file=sys.stderr)
+        print(USAGE, file=sys.stderr)
         return 1
     database = load_config(os.environ).database_url
     if not database:
@@ -47,6 +53,34 @@ def main(argv):
     finally:
         connection.close()
     print(path)
+    return 0
+
+
+def _evidence_main(argv):
+    options = argv[2:]
+    if len(options) not in (2, 4) or options[0] != "--evidence" or (len(options) == 4 and options[2] != "--checkouts"):
+        print(USAGE, file=sys.stderr)
+        return 1
+    directory = options[1]
+    work = os.environ.get("HARNESS_WORK_DIR") or str(Path.home() / ".cache" / "delivery-harness")
+    checkouts = options[3] if len(options) == 4 else str(Path(work) / "products")
+    database = load_config(os.environ).database_url
+    if not database:
+        print("database is not configured", file=sys.stderr)
+        return 1
+    from harness.evidence import write_evidence
+
+    connection = connect(database)
+    apply(connection)
+    try:
+        paths = write_evidence(argv[1], connection, directory, checkouts=checkouts)
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    finally:
+        connection.close()
+    for path in paths:
+        print(path)
     return 0
 
 

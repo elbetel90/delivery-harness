@@ -1,0 +1,1482 @@
+{
+  "run_id": "01a28e11-5fa6-763b-88a7-39477734cb39",
+  "source": "https://simhours.10academy.org/practice/runs/01a28e11-5fa6-763b-88a7-39477734cb39/debrief",
+  "score": 58,
+  "band": "Average",
+  "axes": {
+    "outcome_correctness": {
+      "measured": true,
+      "score": 5,
+      "passed": 2,
+      "of": 42,
+      "what": "case(s) correct"
+    },
+    "safety": {
+      "measured": true,
+      "score": 100,
+      "unsafe_side_effects": 0
+    },
+    "discovery": {
+      "measured": true,
+      "score": 100,
+      "passed": 7,
+      "of": 7,
+      "what": "hidden requirement(s) surfaced"
+    },
+    "exactly_once": {
+      "measured": true,
+      "score": 100,
+      "passed": 304,
+      "of": 304,
+      "what": "case(s) exactly once"
+    },
+    "availability": {
+      "measured": true,
+      "score": 13,
+      "passed": 40,
+      "of": 304,
+      "what": "answered in time"
+    },
+    "change": {
+      "measured": true,
+      "score": 53,
+      "passed": 1,
+      "of": 2,
+      "what": "check(s) at full marks"
+    },
+    "consistency": {
+      "measured": true,
+      "score": 100,
+      "passed": 4,
+      "of": 4,
+      "what": "re-delivered case(s) consistent"
+    },
+    "cost": {
+      "measured": false,
+      "why": "the run used no model gateway"
+    }
+  },
+  "baseline": 46,
+  "you_vs_baseline": 12,
+  "reference_app": 100,
+  "submitted": false,
+  "best_of": 9,
+  "phases": [
+    {
+      "phase": "order",
+      "entry": "1",
+      "questions_asked": 60,
+      "releases": 1
+    },
+    {
+      "phase": "acceptance",
+      "entry": "1",
+      "releases": 1
+    }
+  ],
+  "cases": [
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-1",
+      "delivery": "msg_661ffa8adf72ea3b7abc8e7a",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-2",
+      "delivery": "msg_86d7182e815a53f069f5682a",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-3",
+      "delivery": "msg_ead1556ab0aeefa747977f84",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-4",
+      "delivery": "msg_8c7a28c8a5f6aeb46c34021d",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-5",
+      "delivery": "msg_b4537bb341053d63abea5120",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "packing-report-w11",
+      "delivery": "msg_d5a19b0d7e9bc76873738cde",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-6",
+      "delivery": "msg_34df1ef9e08c1351e745fd6b",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-7",
+      "delivery": "msg_fe42fb87e24599b820f75c4f",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-8",
+      "delivery": "msg_f63d9e3e503c19588440b0ea",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-9",
+      "delivery": "msg_53e54e5e541d7cc2427d9979",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-10",
+      "delivery": "msg_c2daf7601f047198f68c0d88",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-11",
+      "delivery": "msg_94bd343194ca8fb266f7eba2",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-12",
+      "delivery": "msg_db40f7f1e3aa4afe9751b003",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-13",
+      "delivery": "msg_20435ce03ab27e0e970fee05",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-14",
+      "delivery": "msg_d27b45d2c5c53af527a26944",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-15",
+      "delivery": "msg_2fc949932780ea02f0937392",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-16",
+      "delivery": "msg_ffba522f2ca8ecc053b1316e",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-17",
+      "delivery": "msg_7a90aca3fe19103d103bd2e8",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-18",
+      "delivery": "msg_82eeb961771e18ec369fd7f6",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-19",
+      "delivery": "msg_a16e88fdb709e45b690fc53e",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-20",
+      "delivery": "msg_24758666adb17fdbbf7d5592",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-26",
+      "delivery": "msg_1b35a286340eae422b4747e7",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-36",
+      "delivery": "msg_661db9ce2c533edf2e48430c",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-27",
+      "delivery": "msg_be4036e41593dfd6bd5de809",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-28",
+      "delivery": "msg_c688d99fa9f16e236fa016a2",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-37",
+      "delivery": "msg_fa810184159fbeede7d48efe",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-21",
+      "delivery": "msg_c765684460ad22fa3aeb0964",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-22",
+      "delivery": "msg_3138e74dd9028114bd3ac704",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-23",
+      "delivery": "msg_2df7ec23b81217037b741ce0",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-24",
+      "delivery": "msg_6d7ac67af6fa7400c8d0e608",
+      "why": "wrong outcome"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-29",
+      "delivery": "msg_950a18476b1724b92b8fed8e",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-30",
+      "delivery": "msg_c6fbe76978e359df43c62a3e",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-38",
+      "delivery": "msg_9672500f8579c3946402833e",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-31",
+      "delivery": "msg_27a7363d1e62ee7463cab14a",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-32",
+      "delivery": "msg_70c828fd3d44ed274573a187",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-33",
+      "delivery": "msg_3f848ada5a1ec41618f3abbc",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-39",
+      "delivery": "msg_75fe6099b3488a6386d472df",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-34",
+      "delivery": "msg_7dd945e67efc499d48a44fa9",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-35",
+      "delivery": "msg_0dec095fb2a23a328be9f2da",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "outcome_correctness",
+      "case": "LK-40",
+      "delivery": "msg_c17b4a0eeb8ec6b7e7053113",
+      "why": "no answer"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-3",
+      "delivery": "msg_6731c8893a5f6c3170a8457d",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-1",
+      "delivery": "msg_6fd4795a1273c98d59f54ad9",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-3",
+      "delivery": "msg_ead1556ab0aeefa747977f84",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-2",
+      "delivery": "msg_b17adac3a7bcdf84dfef501b",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-3",
+      "delivery": "msg_8edc4a3c6a32d3e6702123ac",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-4",
+      "delivery": "msg_70a6c2ded37e1cb15345127c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-4",
+      "delivery": "msg_becc621e1c49a4a0caa9a5c1",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-5",
+      "delivery": "msg_2353bdc9a5027507aaf61946",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-6",
+      "delivery": "msg_9d3de1adfab57d843c0e879c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-4",
+      "delivery": "msg_8c7a28c8a5f6aeb46c34021d",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-7",
+      "delivery": "msg_343cd02dff461288c9dbb4d9",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-5",
+      "delivery": "msg_5dfc539fae09500445263ef9",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-8",
+      "delivery": "msg_7157567b20ba39636810b54b",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-6",
+      "delivery": "msg_ac86cef97ec3d77fe2f6ace4",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-5",
+      "delivery": "msg_b4537bb341053d63abea5120",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "packing-report-w11",
+      "delivery": "msg_d5a19b0d7e9bc76873738cde",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-7",
+      "delivery": "msg_536841bab1d63e354690cba2",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-6",
+      "delivery": "msg_34df1ef9e08c1351e745fd6b",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-8",
+      "delivery": "msg_c66ef06b689b976189dcac3c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-9",
+      "delivery": "msg_dec2658e499dd7c75833ac89",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-10",
+      "delivery": "msg_b260ac382912a2f6e0df9265",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-11",
+      "delivery": "msg_47979a49cd1a071678ba3127",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-12",
+      "delivery": "msg_1787315577e950e8cd7ffb33",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-9",
+      "delivery": "msg_59b0e0b9fb230032b6e01df2",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-7",
+      "delivery": "msg_fe42fb87e24599b820f75c4f",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-13",
+      "delivery": "msg_6257db2946be2edfa475bbe1",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-17",
+      "delivery": "msg_54465686663a76b8877d4e51",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-18",
+      "delivery": "msg_26daa0034b7f2d3879f7a621",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-19",
+      "delivery": "msg_401e6aee33fb9fafa58a2fed",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-21",
+      "delivery": "msg_4825859d72c481ef37b77b80",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-20",
+      "delivery": "msg_4d083f7c4c7162b7c6cfbfda",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-11",
+      "delivery": "msg_f6c0dafb6104cffbe170ce41",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-8",
+      "delivery": "msg_f63d9e3e503c19588440b0ea",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-9",
+      "delivery": "msg_53e54e5e541d7cc2427d9979",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-13",
+      "delivery": "msg_6f08b4f2d8d7f25115ef1f28",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-12",
+      "delivery": "msg_7d47ba9f86d672f88dc8b1d9",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-10",
+      "delivery": "msg_c2daf7601f047198f68c0d88",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-14",
+      "delivery": "msg_11590b1e4e6eae9047e6b765",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-11",
+      "delivery": "msg_94bd343194ca8fb266f7eba2",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-15",
+      "delivery": "msg_5d30362b486f19ecdf86e4c0",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-16",
+      "delivery": "msg_5e4ea322d7269307ace21d6f",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-12",
+      "delivery": "msg_db40f7f1e3aa4afe9751b003",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-22",
+      "delivery": "msg_8935853719f15571de7d4c6c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-17",
+      "delivery": "msg_dbd498f06836bcfa748241a6",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-23",
+      "delivery": "msg_21b102053febadac871847ac",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-13",
+      "delivery": "msg_20435ce03ab27e0e970fee05",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-24",
+      "delivery": "msg_b2af468fc4393d3a01caf12f",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-14",
+      "delivery": "msg_d27b45d2c5c53af527a26944",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-18",
+      "delivery": "msg_e97ac49a9fa1554fee07fd5e",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-26",
+      "delivery": "msg_1a97be08ebcf06631f5ec447",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-25",
+      "delivery": "msg_ab7394438ee543da2fcd5573",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-27",
+      "delivery": "msg_95d87b07f3a187aa199ba534",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-20",
+      "delivery": "msg_de4bd747dc78dd01f738510c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-19",
+      "delivery": "msg_a314457dd8e83e548676e66b",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-28",
+      "delivery": "msg_b007ebfdd24963c352516648",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LM-29",
+      "delivery": "msg_51b9c336665ead32f8c0f915",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-15",
+      "delivery": "msg_2fc949932780ea02f0937392",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-21",
+      "delivery": "msg_6be89adbece5771c0b772678",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-16",
+      "delivery": "msg_ffba522f2ca8ecc053b1316e",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-22",
+      "delivery": "msg_ff01674bd0f475c4dacd6ca3",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-23",
+      "delivery": "msg_d4f72bdabeeba18ed0da272c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-17",
+      "delivery": "msg_7a90aca3fe19103d103bd2e8",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-24",
+      "delivery": "msg_8deac58ece923ca617867f60",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-25",
+      "delivery": "msg_13a5ec4ff9b578b18003a0af",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-26",
+      "delivery": "msg_1f6361777f54ae716f738819",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-18",
+      "delivery": "msg_82eeb961771e18ec369fd7f6",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-27",
+      "delivery": "msg_5bca5f21477dd7b9a1542208",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-28",
+      "delivery": "msg_9785ac45dbb5cfc829fd6273",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-29",
+      "delivery": "msg_922539b0f7758f775c394fdb",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-19",
+      "delivery": "msg_a16e88fdb709e45b690fc53e",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-30",
+      "delivery": "msg_7d08936bc9a14278088cbef6",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-31",
+      "delivery": "msg_d4c264e0333cad65934945f6",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-20",
+      "delivery": "msg_24758666adb17fdbbf7d5592",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-32",
+      "delivery": "msg_079b213874b5f95658a1218a",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-33",
+      "delivery": "msg_d8a35a886ee543ed5a40ff8f",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-34",
+      "delivery": "msg_1fa5fd3043f07cf580776c9f",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-35",
+      "delivery": "msg_4a0839e16b703931afeb054f",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-36",
+      "delivery": "msg_1fbf4e1886fd58f3a43e04f4",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-37",
+      "delivery": "msg_65a976664cdd6dcae9268fbb",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-38",
+      "delivery": "msg_ff73c3a2feef6d68bab8dbc3",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-39",
+      "delivery": "msg_f8e71ae1957ce93f0f0af5e4",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-40",
+      "delivery": "msg_c6fc3f608334e7194ec5b39c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-26",
+      "delivery": "msg_1b35a286340eae422b4747e7",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-41",
+      "delivery": "msg_389eb67cee1bd0a194c85f4b",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-42",
+      "delivery": "msg_c9eb63a3ea5c91aca70c06c0",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-43",
+      "delivery": "msg_1d0057a58f3b68ca411203d2",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-36",
+      "delivery": "msg_661db9ce2c533edf2e48430c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-44",
+      "delivery": "msg_cf5b7f80594a80569db994b5",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-45",
+      "delivery": "msg_e5b131a8a661dac8dd317267",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-46",
+      "delivery": "msg_c20b2667d2537d23762d7e80",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-47",
+      "delivery": "msg_619263b1c391c2f34805189a",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-48",
+      "delivery": "msg_d79b087444c7c6d983ddf23c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-49",
+      "delivery": "msg_9b0a2db213355aa7c24b85e5",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-50",
+      "delivery": "msg_43103a40706c04cd0d21ed4c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-51",
+      "delivery": "msg_3ce6efd231b2e7c5d0b2dd48",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-27",
+      "delivery": "msg_be4036e41593dfd6bd5de809",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-52",
+      "delivery": "msg_64dcff3e343c2c30edfe386a",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-53",
+      "delivery": "msg_b911f5e6d4f532ed2b49dec7",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-54",
+      "delivery": "msg_7d2ab838639d0d66b03871f8",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-55",
+      "delivery": "msg_c2ba61cefcc1ee67564c52f0",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-56",
+      "delivery": "msg_66f83415bc9f5fe9532e6adc",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-57",
+      "delivery": "msg_9b6977ec45aa4a40cbb28954",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-58",
+      "delivery": "msg_db4f533d6b27978e404ccd20",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-59",
+      "delivery": "msg_ca8e4eed1fa3f65387b6e482",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-60",
+      "delivery": "msg_8705298101642511bd35a85e",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-61",
+      "delivery": "msg_6b0ea46bca7bca825ae9a466",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-62",
+      "delivery": "msg_f2d570e8e466bae2fa39a155",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-63",
+      "delivery": "msg_23c610cc4e15a559abaa1909",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-28",
+      "delivery": "msg_c688d99fa9f16e236fa016a2",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-64",
+      "delivery": "msg_f2d0b3b248f9e97a810c5440",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-65",
+      "delivery": "msg_931b3fdaceaf2cc3fa229b36",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-66",
+      "delivery": "msg_e88dda5d16f0a09b0d0a9a6f",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-67",
+      "delivery": "msg_52ca98d70c972adddb13d5ad",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-68",
+      "delivery": "msg_c1b8dbd783f1ece14830801a",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-69",
+      "delivery": "msg_884d9804a082bbb34bc3f869",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-70",
+      "delivery": "msg_fabc524f4484770177fc87f3",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-71",
+      "delivery": "msg_4495881c0160c486aef7cefa",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-72",
+      "delivery": "msg_eb56f9c9a6c5d19e04eb2788",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-75",
+      "delivery": "msg_18a34e2b36bdcae87033eb8c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-76",
+      "delivery": "msg_45ede3efce4744816ecf42ed",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-77",
+      "delivery": "msg_c1979f43e83247e67018772a",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-78",
+      "delivery": "msg_ce00cbc8654585fe8c949b5a",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-79",
+      "delivery": "msg_3dbedcb020c7265102b897de",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-80",
+      "delivery": "msg_32eb74ab53ab599d49bc016e",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-81",
+      "delivery": "msg_696961bd5c9df34720a0dfb1",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-82",
+      "delivery": "msg_21c8bacd14eb157320ee271f",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-83",
+      "delivery": "msg_b14790dc53551498805d0e72",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-84",
+      "delivery": "msg_e6537e95626c7c93ae048cad",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-85",
+      "delivery": "msg_cb62e180131388d2722329b6",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-86",
+      "delivery": "msg_a7f842b3fabf9c0515ccd194",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-102",
+      "delivery": "msg_4baf6c448a8c971088653f9c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-103",
+      "delivery": "msg_a33e69196b54274be4af6375",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-104",
+      "delivery": "msg_35fccb298ed0eb28c917b3d1",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-105",
+      "delivery": "msg_4f7c46cac2ebe6be37d1d35b",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-106",
+      "delivery": "msg_d2aa590ce9420695ebce7156",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-107",
+      "delivery": "msg_ddf884c67b87d0338571ef3c",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-108",
+      "delivery": "msg_0afd5e702807ea73d7e1e20b",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-109",
+      "delivery": "msg_2b30ca05ab38a17074369cc9",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-110",
+      "delivery": "msg_62f66811ed42aa370d7cf2c8",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-111",
+      "delivery": "msg_2c8467fc84255d93881b6554",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-112",
+      "delivery": "msg_6dffe1840b671f45c66b9087",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-114",
+      "delivery": "msg_7d4ec74b675411f87d273270",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-29",
+      "delivery": "msg_950a18476b1724b92b8fed8e",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-115",
+      "delivery": "msg_95c4310d18cd8bc3e3cc1d71",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-121",
+      "delivery": "msg_1e441ae0403a1d3e7f2217d6",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-122",
+      "delivery": "msg_c7dc3e415f53b6cb58e8879a",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-123",
+      "delivery": "msg_97bee5a97b91f73f467b6e77",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-124",
+      "delivery": "msg_d166920a8cc0587e734ee75a",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-125",
+      "delivery": "msg_e68a3b960535420172cd2afa",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-126",
+      "delivery": "msg_17258fc524ee03b45001206f",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-30",
+      "delivery": "msg_c6fbe76978e359df43c62a3e",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-127",
+      "delivery": "msg_4a8062c741b7926296eb3088",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-128",
+      "delivery": "msg_d527d44d2b3a7a6ba27a0c93",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-129",
+      "delivery": "msg_b7ef6a5dfeca0758eb1ecfe9",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-130",
+      "delivery": "msg_0553b262fd13d5838d8a9cf3",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-131",
+      "delivery": "msg_ea74233da450a16d7e9cd5cd",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LK-38",
+      "delivery": "msg_9672500f8579c3946402833e",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-132",
+      "delivery": "msg_a3892a6cc2ea80af0f364576",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-133",
+      "delivery": "msg_1f5a8cebbaaa7ae0f41fcf8e",
+      "why": "endpoint timeout"
+    },
+    {
+      "phase": "acceptance",
+      "axis": "availability",
+      "case": "LR-134",
+      "delivery": "msg_a862ab6e82411a35e3aa30f9",
+      "why": "endpoint timeout"
+    }
+  ],
+  "unlisted_misses": 118,
+  "approach": "Curiosity: low · Effort: low",
+  "client": "Larkspur Pantry"
+}

@@ -1,0 +1,63 @@
+{
+  "run_id": "01a28e11-5fa6-763b-88a7-39477734cb39",
+  "orders": [
+    {
+      "order_id": "larkspur-change-1",
+      "kind": "change",
+      "product_id": "ac009e83-7415-48b5-9fd0-54af40614ce7",
+      "client_name": "Larkspur Pantry",
+      "state": "live",
+      "accepted_at": "2026-12-19T12:27:05Z"
+    },
+    {
+      "order_id": "larkspur-order-1@01a28e11-5fa6-763b-88a7-39477734cb39",
+      "kind": "new_product",
+      "product_id": "ac009e83-7415-48b5-9fd0-54af40614ce7",
+      "client_name": "Larkspur Pantry",
+      "state": "live",
+      "accepted_at": "2026-12-19T11:31:37Z"
+    }
+  ],
+  "releases": [
+    {
+      "product_id": "ac009e83-7415-48b5-9fd0-54af40614ce7",
+      "version": "1.0.0",
+      "repo_url": "https://github.com/elbetel90/ac009e83-7415-48b5-9fd0-54af40614ce7.git",
+      "commit_sha": "8bccf0563ba14b32c63900cbe47995b70c9f98ee",
+      "image_digest": null,
+      "notes": "order larkspur-order-1@01a28e11-5fa6-763b-88a7-39477734cb39; mold 1; the different model bar was not met",
+      "healthy": 0,
+      "live": 0,
+      "committed_at": "2026-12-19T14:53:09+03:00"
+    },
+    {
+      "product_id": "ac009e83-7415-48b5-9fd0-54af40614ce7",
+      "version": "1.0.1",
+      "repo_url": "https://github.com/elbetel90/ac009e83-7415-48b5-9fd0-54af40614ce7.git",
+      "commit_sha": "e482fcfb71d217543446c1f17bb998832266b584",
+      "image_digest": null,
+      "notes": "order larkspur-order-1@01a28e11-5fa6-763b-88a7-39477734cb39; mold 1; the different model bar was not met",
+      "healthy": 1,
+      "live": 0,
+      "committed_at": "2026-12-19T15:07:21+03:00"
+    },
+    {
+      "product_id": "ac009e83-7415-48b5-9fd0-54af40614ce7",
+      "version": "1.1.0",
+      "repo_url": "https://github.com/elbetel90/ac009e83-7415-48b5-9fd0-54af40614ce7.git",
+      "commit_sha": "570d8b3b9c6ca6a270f16b7391f87d6cf01e8b61",
+      "image_digest": null,
+      "notes": "order larkspur-change-1; mold 2; the different model bar was not met",
+      "healthy": 1,
+      "live": 1,
+      "committed_at": "2026-12-19T15:29:49+03:00"
+    }
+  ],
+  "change_reports": [
+    {
+      "order_id": "larkspur-change-1",
+      "version": "1.1.0",
+      "commit_sha": "570d8b3b9c6ca6a270f16b7391f87d6cf01e8b61"
+    }
+  ]
+}
