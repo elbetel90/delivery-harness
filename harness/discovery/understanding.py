@@ -278,7 +278,7 @@ class UnderstandingPlanner(object):
             for index, person in enumerate(askers):
                 self.area_of[(person["id"], question)] = area
                 (primary if index == 0 else extra).append(_item(person["id"], question))
-        return suggested + primary + extra
+        return suggested + _everyone_once(people, primary, self.area_of) + primary + extra
 
     # later rounds
     def _assessed(self, people, room):
@@ -361,6 +361,29 @@ class UnderstandingPlanner(object):
         teller = _best_teller(answers)
         targets = [p for p in people if p["id"] == teller] or people[:1]
         return [_item(targets[0]["id"], "What does rule R%d say, with its numbers?" % n) for n in missing]
+
+
+EVERYONE_QUESTION = (
+    "What do you own in this work, and which cases, refunds, changes or approvals must go "
+    "through you, and through which channel?")
+
+
+def _everyone_once(people, primary, area_of):
+    """One question for each person round 1 would otherwise not reach.
+
+    Round 1 is trimmed to half the cap, which drops second askers first; a person who is
+    only ever a second asker would then hear nothing, and what they own never reaches the
+    build. Each such person is asked what they own and what must pass through them."""
+    reached = {item["persona_id"] for item in primary}
+    batch = []
+    for person in people:
+        persona_id = person.get("id")
+        if not persona_id or persona_id in reached:
+            continue
+        area_of[(persona_id, EVERYONE_QUESTION)] = "ownership"
+        batch.append(_item(persona_id, EVERYONE_QUESTION))
+        reached.add(persona_id)
+    return batch
 
 
 def _people_for(people, groups):
