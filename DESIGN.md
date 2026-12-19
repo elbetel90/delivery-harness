@@ -50,6 +50,26 @@ client shares, `harness/specs/generic/CONTRACT.md`) and the generic implement ta
 `harness/stages/product.py`. Neither names any client; `harness/tests/test_contract.py` fails
 if a client's name or amount appears in them.
 
+### One commit traced end to end
+
+Larkspur attempt 2's change order, release 1.1.0, from the files a reviewer can open:
+
+| Step | What it is | Where it is recorded |
+|---|---|---|
+| Commit | `b6e5160451` "record implement" in https://github.com/elbetel90/fcd904ca-7dbe-45a5-8acf-afb853b2fbe5 | `releases/01a28ed3-….json` (`repo_url`, `commit_sha`) |
+| Who made it | `elbetel-delivery-harness[bot]`, the harness's GitHub App, not a person | the commit's author line |
+| Issue | `Issue: 3`, the implement stage's issue in that product repository | the commit message |
+| Run | `Run: 01a28ed3-8eb1-7216-91fd-1f23600c525c`, Larkspur attempt 2 | the commit message |
+| Routing | implement stage on tier_3, 1,094 tokens, 0.000624 USD, 187 s | `ledger/01a28ed3-….jsonl`, the row whose `commit` is `b6e5160451…` |
+| Release | 1.1.0 for order `larkspur-change-1`, the commit the release was cut from | `releases/01a28ed3-….json`, `RELEASES.md` |
+| Gate | passed, 2026-12-19T15:47:35Z, no failing ids | `gate/01a28ed3-….json` |
+| Traffic | every delivery it answered carries `served_by_version: 1.1.0` | `deliveries/01a28ed3-….jsonl` |
+
+The same lookup works for any release: its `commit_sha` in `releases/` leads to the commit's
+`Issue:` and `Run:` lines, and the ledger row with that `commit` gives the model, tokens, cost and
+time. Every ledger row has the commit its stage made, except a stage that failed before
+committing (`unrecorded`, see RESULTS.md).
+
 ## Checks and the gate
 
 `harness/gate/run.py` decides every release. Two sets of checks exist:
@@ -95,6 +115,15 @@ person (`results/01a28ed3-….json`: outcome 7 of 42); no check the gate ran cou
   (`harness/runtime/flip.py`, one transaction). Then `mark_build_complete` is called.
 - **Traffic**: each `deliver` the relay receives is sent by the proxy to the version the live
   pointer names, and its answer recorded (`deliveries/<run>.jsonl`, with `served_by_version`).
+- **Duplicate request ids**: a delivery is keyed by `(product_id, request_id)`, unique in the
+  `deliveries` table (`harness/migrations/001_schema.sql`). The first time an id arrives, a row is
+  reserved in one transaction, the app is called, and its answer is stored as `first_result`
+  (`harness/front_door/deliver.py`, `_reserve`). A repeat of an id already answered, such as
+  Sim Hours' retry after a timeout, gets that stored answer without the app being called again.
+  Inside the app, every world call that changes something carries an `idempotency_key`
+  (`harness/specs/generic/CONTRACT.md`), so the world applies a repeated call only once. A webhook is kept the same way by its `webhook-id`
+  (`harness/front_door/relay.py`, `AnswerMemory`). Sim Hours' exactly_once axis was 100 in every
+  run (`results/<run>.json`).
 - **Change-over** (`harness/change/deploy.py`, `harness/runtime/hold.py`): a change order is
   built and gated like a new product. While it builds, a new `ticket.created` delivery is
   answered `deferred` at once and kept, so a ticket opened after the change is never decided
