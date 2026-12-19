@@ -1,0 +1,19 @@
+{
+  "run_id": "01a288fe-8edb-727b-a7dd-7b14e17f70db",
+  "results": [
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "pass": true,
+      "failing_ids": [],
+      "elapsed_ms": 1677,
+      "recorded_at": "2026-12-18T12:04:44Z"
+    },
+    {
+      "order_id": "check-change-1",
+      "pass": true,
+      "failing_ids": [],
+      "elapsed_ms": 1749,
+      "recorded_at": "2026-12-18T12:10:37Z"
+    }
+  ]
+}

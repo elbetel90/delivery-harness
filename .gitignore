@@ -7,6 +7,7 @@
 
 # accidental in-tree product checkouts
 /products/
+/repos/
 
 # local tooling
 .venv/
@@ -18,3 +19,6 @@ node_modules/
 /plans/
 /project-breakdown.md
 /tasks-breakdown.md
+
+# evidence exports stay local
+/export/

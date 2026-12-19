@@ -1,0 +1,46 @@
+{
+  "run_id": "01a288fe-8edb-727b-a7dd-7b14e17f70db",
+  "orders": [
+    {
+      "order_id": "check-change-1",
+      "kind": "change",
+      "product_id": "82e10ae9-fdcc-4494-ad27-09790a7a65ed",
+      "client_name": "Contract check shop",
+      "state": "failed",
+      "accepted_at": "2026-12-18T12:08:44Z"
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "kind": "new_product",
+      "product_id": "82e10ae9-fdcc-4494-ad27-09790a7a65ed",
+      "client_name": "Contract check shop",
+      "state": "live",
+      "accepted_at": "2026-12-18T11:52:00Z"
+    }
+  ],
+  "releases": [
+    {
+      "product_id": "82e10ae9-fdcc-4494-ad27-09790a7a65ed",
+      "version": "1.0.0",
+      "repo_url": "https://github.com/elbetel90/82e10ae9-fdcc-4494-ad27-09790a7a65ed.git",
+      "commit_sha": "6d2428e8b5c04434666c2f05abac986616e64c00",
+      "image_digest": null,
+      "notes": "order check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db; mold 1; the different model bar was not met",
+      "healthy": 1,
+      "live": 0,
+      "committed_at": "2026-12-18T15:04:40+03:00"
+    },
+    {
+      "product_id": "82e10ae9-fdcc-4494-ad27-09790a7a65ed",
+      "version": "1.1.0",
+      "repo_url": "https://github.com/elbetel90/82e10ae9-fdcc-4494-ad27-09790a7a65ed.git",
+      "commit_sha": "331eb088e6c7fcbfcea299cc04629cb18f89b52a",
+      "image_digest": null,
+      "notes": "order check-change-1; mold 2; the different model bar was not met",
+      "healthy": 1,
+      "live": 1,
+      "committed_at": "2026-12-18T15:10:34+03:00"
+    }
+  ],
+  "change_reports": []
+}

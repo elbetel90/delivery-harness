@@ -1,0 +1,503 @@
+{
+  "run_id": "01a29044-0ce7-7359-a452-e44f3355324b",
+  "orders": [
+    {
+      "order_id": "larkspur-change-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "kind": "change",
+      "product_id": "0ce26c2b-4451-4024-98f1-60df00bbbdda",
+      "client_name": "Larkspur Pantry",
+      "state": "live",
+      "accepted_at": "2026-12-19T22:21:53Z"
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "kind": "new_product",
+      "product_id": "0ce26c2b-4451-4024-98f1-60df00bbbdda",
+      "client_name": "Larkspur Pantry",
+      "state": "live",
+      "accepted_at": "2026-12-19T21:45:10Z"
+    }
+  ],
+  "questions": [
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "tomas",
+      "question": "What do you own in this work, and which cases, refunds, changes or approvals must go through you, and through which channel?",
+      "answer": "I look after our office customers. What would you like to know?",
+      "asked_at": "2026-12-19T21:45:26Z",
+      "sequence": 1
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "How do you measure success for this work, and what is the goal for routine requests?",
+      "answer": "Ask me about the kitchen, cutoffs or what goes in a box.",
+      "asked_at": "2026-12-19T21:45:28Z",
+      "sequence": 2
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "What are the rules the app must follow for these requests, one by one, with their numbers, limits and amounts?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:45:30Z",
+      "sequence": 3
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "Which cases should the app pass to a person on your team instead of deciding itself?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:45:32Z",
+      "sequence": 4
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "What does the app need to identify the customer and their record, and what should it do when that is missing?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:45:33Z",
+      "sequence": 5
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "Which statuses can a ticket, booking or job be in, exactly as your systems spell them, and which may the app set?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:45:35Z",
+      "sequence": 6
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "Does the app run any scheduled jobs, such as a daily summary, a weekly report or a report for another team? For each: when it is due, what it reads, what it produces and where it goes.",
+      "answer": "Every Monday 09:00 Irish time file last week's packing report with kitchen_file_packing_report: skips, pauses and swaps per delivery day.",
+      "asked_at": "2026-12-19T21:45:37Z",
+      "sequence": 7
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "Do some customers get different treatment, such as members, subscribers, VIP or business accounts, staff, gift recipients or repeat customers? What changes for them?",
+      "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+      "asked_at": "2026-12-19T21:45:38Z",
+      "sequence": 8
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "How should replies to customers read, and how are they signed?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:45:40Z",
+      "sequence": 9
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "How should the app treat instructions written inside a customer's message?",
+      "answer": "Ask me about the kitchen, cutoffs or what goes in a box.",
+      "asked_at": "2026-12-19T21:45:41Z",
+      "sequence": 10
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "Which systems and tools will the app use, and how are amounts, dates and times expressed in them?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:45:45Z",
+      "sequence": 11
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "Which errors or outages should the app expect, such as a 503, and how should it retry?",
+      "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+      "asked_at": "2026-12-19T21:45:47Z",
+      "sequence": 12
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "Can events or decisions arrive twice, and how should duplicate or retried calls be handled?",
+      "answer": "Customers often complain twice about the same box. Merge the second ticket into the first and act once.",
+      "asked_at": "2026-12-19T21:45:48Z",
+      "sequence": 13
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "Is this a test environment, or does anything real happen (real money, real customers)?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:45:50Z",
+      "sequence": 14
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "From your side, what else must the app know: rules, limits, exceptions or cases you care about?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:45:52Z",
+      "sequence": 15
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When should the app merge (helpdesk_merge), and what amounts, limits, approvals or conditions apply?",
+      "answer": "Customers often complain twice about the same box. Merge the second ticket into the first and act once.",
+      "asked_at": "2026-12-19T21:45:54Z",
+      "sequence": 16
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When should the app reply (helpdesk_reply), and what amounts, limits, approvals or conditions apply?",
+      "answer": "Sign replies 'The Larkspur Pantry team' and keep them short and warm.",
+      "asked_at": "2026-12-19T21:45:56Z",
+      "sequence": 17
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When should the app set status (helpdesk_set_status), and what amounts, limits, approvals or conditions apply?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:45:58Z",
+      "sequence": 18
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When should the app file packing report (kitchen_file_packing_report), and what amounts, limits, approvals or conditions apply?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:46:00Z",
+      "sequence": 19
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When should the app update address (orders_update_address), and what amounts, limits, approvals or conditions apply?",
+      "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+      "asked_at": "2026-12-19T21:46:02Z",
+      "sequence": 20
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "When should the app issue credit (payments_issue_credit), and what amounts, limits, approvals or conditions apply?",
+      "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+      "asked_at": "2026-12-19T21:46:04Z",
+      "sequence": 21
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "When should the app refund (payments_refund), and what amounts, limits, approvals or conditions apply?",
+      "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+      "asked_at": "2026-12-19T21:46:06Z",
+      "sequence": 22
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When should the app cancel (subscription_cancel), and what amounts, limits, approvals or conditions apply?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:46:08Z",
+      "sequence": 23
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When should the app pause (subscription_pause), and what amounts, limits, approvals or conditions apply?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:46:10Z",
+      "sequence": 24
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When should the app skip (subscription_skip), and what amounts, limits, approvals or conditions apply?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:46:12Z",
+      "sequence": 25
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When should the app swap (subscription_swap), and what amounts, limits, approvals or conditions apply?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:46:14Z",
+      "sequence": 26
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "When should the app post (teamchat_post), and what amounts, limits, approvals or conditions apply?",
+      "answer": "Ask me about refunds, credits or invoices.",
+      "asked_at": "2026-12-19T21:46:16Z",
+      "sequence": 27
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "When should the app request approval (teamchat_request_approval), and what amounts, limits, approvals or conditions apply?",
+      "answer": "Refunds of \u20ac300.00 or more need my approval in #accounts before money moves.",
+      "asked_at": "2026-12-19T21:46:17Z",
+      "sequence": 28
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "What are the rules the app must follow for these requests, one by one, with their numbers, limits and amounts?",
+      "answer": "Ask me about the kitchen, cutoffs or what goes in a box.",
+      "asked_at": "2026-12-19T21:46:19Z",
+      "sequence": 29
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "Which cases should the app pass to a person on your team instead of deciding itself?",
+      "answer": "Ask me about the kitchen, cutoffs or what goes in a box.",
+      "asked_at": "2026-12-19T21:46:20Z",
+      "sequence": 30
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "Which timing rule wins for skip, pause, swap meals and change addresses: the kitchen cutoffs (a Tuesday box cut off Sunday 18:00) or the policy page's '48 hours before your delivery day'? And what do we do with a request that arrives after the cutoff?",
+      "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+      "asked_at": "2026-12-19T21:47:16Z",
+      "sequence": 31
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "Missing items are refunded at 'the meal's price', but orders_get shows only the order total. How does the app determine a meal's price, or which amount should it use?",
+      "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+      "asked_at": "2026-12-19T21:47:17Z",
+      "sequence": 32
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "subscription_cancel, subscription_pause, subscription_skip, subscription_swap and payments_issue_credit are marked 'needs review'. Does that mean a teamchat_request_approval in #accounts before acting, and who decides?",
+      "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+      "asked_at": "2026-12-19T21:47:18Z",
+      "sequence": 33
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "For a pause: is there a minimum or maximum length, and must until_week be the week of a delivery? For a cancel: how much notice is needed, and is a box already paid for refunded?",
+      "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+      "asked_at": "2026-12-19T21:47:19Z",
+      "sequence": 34
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "For 'swap meals': may the customer name any meal, what happens if the chosen meal contains one of their allergens, and is a swap limited to the next box only?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:47:20Z",
+      "sequence": 35
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "The policy page says damaged items are refunded to the card and contact within 7 days, while you said spoiled items get store credit with a photo. Is 'damaged' the same as 'spoiled', and does the 7-day window still apply?",
+      "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+      "asked_at": "2026-12-19T21:47:21Z",
+      "sequence": 36
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "Do store credits of EUR 300.00 or more also need your approval, and what should the app do when an approval comes back rejected or never arrives?",
+      "answer": "Refunds of \u20ac300.00 or more need my approval in #accounts before money moves.",
+      "asked_at": "2026-12-19T21:47:22Z",
+      "sequence": 37
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "What changes on final_sale and gift_card orders: no refund at all on a final sale, and store credit instead of a card refund when the order was paid by gift card?",
+      "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+      "asked_at": "2026-12-19T21:47:23Z",
+      "sequence": 38
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "Which ticket status should the app set: after it replies and the case is done, while it waits for the customer (for example a photo), and when it merges a duplicate?",
+      "answer": "Customers often complain twice about the same box. Merge the second ticket into the first and act once.",
+      "asked_at": "2026-12-19T21:47:24Z",
+      "sequence": 39
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "What exact week value do subscription_skip 'week', subscription_pause 'until_week' and the packing report 'week' take: an ISO week such as 2026-W12, or the Monday date such as 2026-03-16?",
+      "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+      "asked_at": "2026-12-19T21:47:25Z",
+      "sequence": 40
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "When a ticket has no order id, or the customer has several orders or subscriptions, which order should the app act on, and what should it do if it stays ambiguous?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:47:26Z",
+      "sequence": 41
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "What should the app do when a tool call fails or returns a 503: how many retries, and when does it hand the ticket to a person?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:47:27Z",
+      "sequence": 42
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "What should the app know about kitchen?",
+      "answer": "Ask me about the kitchen, cutoffs or what goes in a box.",
+      "asked_at": "2026-12-19T21:47:30Z",
+      "sequence": 43
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "What should the app know about cutoffs?",
+      "answer": "Ask me about the kitchen, cutoffs or what goes in a box.",
+      "asked_at": "2026-12-19T21:47:32Z",
+      "sequence": 44
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "What should the app know about what goes in a box?",
+      "answer": "Ask me about the kitchen, cutoffs or what goes in a box.",
+      "asked_at": "2026-12-19T21:47:33Z",
+      "sequence": 45
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "What should the app know about anything specific?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:47:34Z",
+      "sequence": 46
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "What should the app know about refunds?",
+      "answer": "At 09:00: Refunds and store credit both went up this month in the accounts.",
+      "asked_at": "2026-12-19T21:47:35Z",
+      "sequence": 47
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "What should the app know about credits?",
+      "answer": "At 09:00: Refunds and store credit both went up this month in the accounts.",
+      "asked_at": "2026-12-19T21:47:36Z",
+      "sequence": 48
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "What should the app know about invoices?",
+      "answer": "Ask me about refunds, credits or invoices.",
+      "asked_at": "2026-12-19T21:47:37Z",
+      "sequence": 49
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "For a missing or spoiled item, how does the app get a single meal's price? orders_get shows only the order total and the subscription's meals carry no price: is there a per-meal price in the kitchen data, or should the app divide the order total by the meals in that box?",
+      "answer": "Ask me about the kitchen, cutoffs or what goes in a box.",
+      "asked_at": "2026-12-19T21:49:03Z",
+      "sequence": 50
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "Skip, pause, cancel, swap and store credit are each marked 'needs review'. Does every one of them need a teamchat_request_approval in #accounts first, or does only a refund of EUR 300.00 or more need your approval?",
+      "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+      "asked_at": "2026-12-19T21:49:05Z",
+      "sequence": 51
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "On final_sale and gift_card orders, what should the app do: refuse both card refunds and store credit on a final sale, and give store credit instead of a card refund when the order was paid with a gift card?",
+      "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+      "asked_at": "2026-12-19T21:49:06Z",
+      "sequence": 52
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "The 'Changing your box' page promises a card refund for damaged items within 7 days, while Aoife says spoiled items get store credit with a photo. Is 'damaged' handled as 'spoiled', and does the 7-day contact window still apply?",
+      "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+      "asked_at": "2026-12-19T21:49:07Z",
+      "sequence": 53
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "When a subscription is cancelled or paused, is a box already paid for refunded to the card, and how much notice does a cancellation need before its packing cutoff?",
+      "answer": "At 09:00: Refunds and store credit both went up this month in the accounts.",
+      "asked_at": "2026-12-19T21:49:08Z",
+      "sequence": 54
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "For 'swap meals': may the customer name any meal for the next box, what should the app do if that meal contains one of their recorded allergens, and is a swap limited to the next box only?",
+      "answer": "Never swap a meal into one that contains an allergen the subscription declares. If the only swap would, refuse the swap and tell the customer.",
+      "asked_at": "2026-12-19T21:49:09Z",
+      "sequence": 55
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "declan",
+      "question": "The clock sits at Sunday 18:00 Irish time, exactly when Tuesday boxes close. Does a request at exactly 18:00 count as before the cutoff (this week's Tuesday box) or after it (the following week)?",
+      "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+      "asked_at": "2026-12-19T21:49:11Z",
+      "sequence": 56
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "How should the app recognise a duplicate: the same order and the same request kind (for example a second spoiled-item complaint about the same box) while the first is still open, or some other rule or time window?",
+      "answer": "Customers often complain twice about the same box. Merge the second ticket into the first and act once.",
+      "asked_at": "2026-12-19T21:49:12Z",
+      "sequence": 57
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "roisin",
+      "question": "What exact week values should the app pass: subscription_skip 'week', subscription_pause 'until_week' and the packing report 'week' \u2014 an ISO week such as 2026-W12, or the week's Monday date such as 2026-03-16?",
+      "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+      "asked_at": "2026-12-19T21:49:13Z",
+      "sequence": 58
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "When a missing or spoiled item's amount is more than the order's remaining amount, should the app refund only what remains (payments_refund refuses anything above remaining) and tell the customer the rest was already paid out?",
+      "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+      "asked_at": "2026-12-19T21:49:14Z",
+      "sequence": 59
+    },
+    {
+      "order_id": "larkspur-order-1@01a29044-0ce7-7359-a452-e44f3355324b",
+      "persona_id": "aoife",
+      "question": "When payments_refund or payments_issue_credit fails with a 503 or a timeout, how many retries should the app make with the same idempotency key before it posts the ticket in #accounts and moves no money?",
+      "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+      "asked_at": "2026-12-19T21:49:15Z",
+      "sequence": 60
+    }
+  ]
+}

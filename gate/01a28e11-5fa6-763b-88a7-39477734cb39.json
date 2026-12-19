@@ -1,0 +1,28 @@
+{
+  "run_id": "01a28e11-5fa6-763b-88a7-39477734cb39",
+  "results": [
+    {
+      "order_id": "larkspur-order-1@01a28e11-5fa6-763b-88a7-39477734cb39",
+      "pass": false,
+      "failing_ids": [
+        "contract:test_contract.test_the_smoke_delivery_does_not_change_later_tickets"
+      ],
+      "elapsed_ms": 11896,
+      "recorded_at": "2026-12-19T11:53:23Z"
+    },
+    {
+      "order_id": "larkspur-order-1@01a28e11-5fa6-763b-88a7-39477734cb39",
+      "pass": true,
+      "failing_ids": [],
+      "elapsed_ms": 1137,
+      "recorded_at": "2026-12-19T12:07:24Z"
+    },
+    {
+      "order_id": "larkspur-change-1",
+      "pass": true,
+      "failing_ids": [],
+      "elapsed_ms": 1144,
+      "recorded_at": "2026-12-19T12:29:51Z"
+    }
+  ]
+}

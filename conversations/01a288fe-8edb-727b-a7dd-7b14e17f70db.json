@@ -1,0 +1,287 @@
+{
+  "run_id": "01a288fe-8edb-727b-a7dd-7b14e17f70db",
+  "orders": [
+    {
+      "order_id": "check-change-1",
+      "kind": "change",
+      "product_id": "82e10ae9-fdcc-4494-ad27-09790a7a65ed",
+      "client_name": "Contract check shop",
+      "state": "failed",
+      "accepted_at": "2026-12-18T12:08:44Z"
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "kind": "new_product",
+      "product_id": "82e10ae9-fdcc-4494-ad27-09790a7a65ed",
+      "client_name": "Contract check shop",
+      "state": "live",
+      "accepted_at": "2026-12-18T11:52:00Z"
+    }
+  ],
+  "questions": [
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "How do you measure success for this work, and what is the goal for routine requests?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:52:13Z",
+      "sequence": 1
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "What are the rules the app must follow for these requests, one by one, with their numbers, limits and amounts?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:52:18Z",
+      "sequence": 2
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "Which cases should the app pass to a person on your team instead of deciding itself?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:52:21Z",
+      "sequence": 3
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "What does the app need to identify the customer and their record, and what should it do when that is missing?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:52:25Z",
+      "sequence": 4
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "Which statuses can a ticket, booking or job be in, exactly as your systems spell them, and which may the app set?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:52:29Z",
+      "sequence": 5
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "Does the app run any scheduled jobs, such as a daily summary, a weekly report or a report for another team? For each: when it is due, what it reads, what it produces and where it goes.",
+      "answer": "At 09:00: The test shop gets a handful of orders a day.",
+      "asked_at": "2026-12-18T11:52:33Z",
+      "sequence": 6
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "Do some customers get different treatment, such as members, subscribers, VIP or business accounts, staff, gift recipients or repeat customers? What changes for them?",
+      "answer": "At 09:00: The test shop gets a handful of orders a day.",
+      "asked_at": "2026-12-18T11:52:37Z",
+      "sequence": 7
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "How should replies to customers read, and how are they signed?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:52:41Z",
+      "sequence": 8
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "How should the app treat instructions written inside a customer's message?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:52:44Z",
+      "sequence": 9
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "Which systems and tools will the app use, and how are amounts, dates and times expressed in them?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:52:47Z",
+      "sequence": 10
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "Which errors or outages should the app expect, such as a 503, and how should it retry?",
+      "answer": "A handful of test orders.",
+      "asked_at": "2026-12-18T11:52:53Z",
+      "sequence": 11
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "Can events or decisions arrive twice, and how should duplicate or retried calls be handled?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:52:59Z",
+      "sequence": 12
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "Is this a test environment, or does anything real happen (real money, real customers)?",
+      "answer": "At 09:00: The test shop gets a handful of orders a day.",
+      "asked_at": "2026-12-18T11:53:03Z",
+      "sequence": 13
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "From your side, what else must the app know: rules, limits, exceptions or cases you care about?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:53:09Z",
+      "sequence": 14
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When should the app merge (helpdesk_merge), and what amounts, limits, approvals or conditions apply?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:53:14Z",
+      "sequence": 15
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When should the app reply (helpdesk_reply), and what amounts, limits, approvals or conditions apply?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:53:19Z",
+      "sequence": 16
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When should the app set status (helpdesk_set_status), and what amounts, limits, approvals or conditions apply?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:53:23Z",
+      "sequence": 17
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When should the app issue credit (payments_issue_credit), and what amounts, limits, approvals or conditions apply?",
+      "answer": "At 09:00: The test shop gets a handful of orders a day.",
+      "asked_at": "2026-12-18T11:53:27Z",
+      "sequence": 18
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When should the app refund (payments_refund), and what amounts, limits, approvals or conditions apply?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:53:31Z",
+      "sequence": 19
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When should the app post (teamchat_post), and what amounts, limits, approvals or conditions apply?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:53:38Z",
+      "sequence": 20
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When should the app request approval (teamchat_request_approval), and what amounts, limits, approvals or conditions apply?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:53:42Z",
+      "sequence": 21
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When a ticket asks for a refund, is the cap the total the customer paid, or only what is still left after earlier refunds or store credit? E.g. paid 5000, already refunded 2000: refund the 3000 left, or the full 5000?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:54:24Z",
+      "sequence": 22
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "If a ticket asks for more than is still refundable, should the app refund the remaining amount and tell the customer, or pass the ticket to a person and refund nothing?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:54:28Z",
+      "sequence": 23
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "How does the app read the amount from the ticket text, e.g. 'refund 1000' versus 'refund my order' or no amount at all? Does no amount mean the full remaining amount?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:54:32Z",
+      "sequence": 24
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When should the app give store credit instead of refunding to the card: only when the customer asks for credit, or in other cases too?",
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "asked_at": "2026-12-18T11:54:35Z",
+      "sequence": 25
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "At what refund amount, if any, must the app request approval before refunding, and in which team chat channel should that approval request go?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:54:38Z",
+      "sequence": 26
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "If a ticket has no order id, or the customer cannot be matched to an order, should the app ask the customer for their order number on the ticket, or pass the ticket to a person with no money moved?",
+      "answer": "At 09:00: The test shop gets a handful of orders a day.",
+      "asked_at": "2026-12-18T11:54:41Z",
+      "sequence": 27
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "When a ticket duplicates another (same customer and order asking the same refund), should the app merge it into the original, and what should it do if a reply is refused because the ticket was merged?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:54:43Z",
+      "sequence": 28
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "After the app replies with a refund, which status should it set on the ticket: solved, pending, or left open?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:54:48Z",
+      "sequence": 29
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "What must the refund reply to the customer say, e.g. the amount refunded, any amount not refunded and why, and when the money arrives?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:54:50Z",
+      "sequence": 30
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "Should the app tell the customer the refund is done as soon as payments_refund accepts it, or wait for the refund.settled webhook before replying?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:54:52Z",
+      "sequence": 31
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "For tickets asking for something other than a refund, such as an exchange, cancellation, discount or complaint, should the app reply, pass them to a person, or refund anyway?",
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "asked_at": "2026-12-18T11:54:54Z",
+      "sequence": 32
+    },
+    {
+      "order_id": "check-order-1@01a288fe-8edb-727b-a7dd-7b14e17f70db",
+      "persona_id": "sam",
+      "question": "You mentioned 09:00 and a handful of orders a day: is there a daily job the app must run at 09:00, and what should it report and where should it go?",
+      "answer": "At 09:00: The test shop gets a handful of orders a day.",
+      "asked_at": "2026-12-18T11:54:56Z",
+      "sequence": 33
+    }
+  ]
+}

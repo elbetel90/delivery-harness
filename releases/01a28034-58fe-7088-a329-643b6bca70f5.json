@@ -1,0 +1,35 @@
+{
+  "run_id": "01a28034-58fe-7088-a329-643b6bca70f5",
+  "orders": [
+    {
+      "order_id": "halden-change-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "kind": "change",
+      "product_id": "3b206362-2696-4546-b72c-c69d7cc83725",
+      "client_name": "Halden Trail",
+      "state": "failed",
+      "accepted_at": "2026-12-16T19:23:49Z"
+    },
+    {
+      "order_id": "halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5",
+      "kind": "new_product",
+      "product_id": "3b206362-2696-4546-b72c-c69d7cc83725",
+      "client_name": "Halden Trail",
+      "state": "live",
+      "accepted_at": "2026-12-16T18:54:07Z"
+    }
+  ],
+  "releases": [
+    {
+      "product_id": "3b206362-2696-4546-b72c-c69d7cc83725",
+      "version": "1.0.0",
+      "repo_url": "https://github.com/elbetel90/3b206362-2696-4546-b72c-c69d7cc83725.git",
+      "commit_sha": "8de055f0b7177e18627e32ca206def8f69b8dc3a",
+      "image_digest": null,
+      "notes": "order halden-order-1@01a28034-58fe-7088-a329-643b6bca70f5; mold 1; the different model bar was not met",
+      "healthy": 1,
+      "live": 1,
+      "committed_at": "2026-12-16T22:19:21+03:00"
+    }
+  ],
+  "change_reports": []
+}

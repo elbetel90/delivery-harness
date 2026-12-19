@@ -1,0 +1,6 @@
+[project]
+name = "harness"
+version = "0.0.0"
+description = "Factory for the verified delivery harness. Generated apps are separate repositories, not packages of this project."
+requires-python = ">=3.7"
+dependencies = []
